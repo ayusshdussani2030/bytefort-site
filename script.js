@@ -8,7 +8,6 @@ const SERVICES = [
   { name: 'Home Assistant', url: 'https://homeassistant.bytefort.xyz', cat: 'infrastructure', desc: 'Open-source home automation platform. Control and automate your smart home.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
   { name: 'Jellyfin', url: 'https://jellyfin.bytefort.xyz', cat: 'media', desc: 'Open-source media streaming server. Movies, TV, music — streamed privately.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,3 19,12 5,21"/></svg>' },
   { name: 'Netbird', url: 'https://netbird.bytefort.xyz', cat: 'infrastructure', desc: 'Self-hosted VPN and remote access. Secure mesh networking for all devices.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>' },
-  { name: 'Nginx Proxy Manager', url: 'https://npm.bytefort.xyz', cat: 'network', desc: 'Reverse proxy and SSL management. Routes all bytefort subdomains with HTTPS.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 7h10M7 12h10M7 17h10"/></svg>' },
   { name: 'Ripper', url: 'https://ripper.bytefort.xyz', cat: 'media', desc: 'Media ripping and conversion. Transcode and organize your media library.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>' },
   { name: 'Jellyseerr', url: 'https://seerr.bytefort.xyz', cat: 'media', desc: 'Media request and discovery. Request, track, and auto-download content.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="14.5" r="0.5" fill="currentColor"/></svg>' },
   { name: 'Speed Test', url: 'https://speedtest.bytefort.xyz', cat: 'network', desc: 'Self-hosted network speed test. Measure upload, download, and latency.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1118 0"/><path d="M12 12l-3.5-5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>' },
@@ -21,7 +20,7 @@ const SERVICES = [
   if (!el) return;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phrases = [
-    '9 services. Zero cloud. Real hardware.',
+    SERVICES.length + ' services. Zero cloud. Real hardware.',
     'Self-hosted. Always on.',
     'Built on bare metal. Managed from anywhere.',
     'Your infrastructure, your rules.'
@@ -71,10 +70,11 @@ const SERVICES = [
       card.dataset.category = svc.cat;
       card.dataset.index = i;
       card.dataset.name = svc.name;
-      
+      card.rel = 'noopener';
+
       card.innerHTML =
         '<div class="svc-card-top">' +
-          '<div class="svc-icon" data-cat="' + svc.cat + '">' + svc.icon + '</div>' +
+          '<div class="svc-icon" data-cat="' + svc.cat + '" aria-hidden="true">' + svc.icon + '</div>' +
           '<span class="svc-badge mono" data-cat="' + svc.cat + '">' + svc.cat + '</span>' +
         '</div>' +
         '<h3 class="svc-name">' + svc.name + '</h3>' +
@@ -111,6 +111,7 @@ const SERVICES = [
   function applyFilter(filter) {
     document.querySelectorAll('.filter-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.filter === filter);
+      b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
     });
     grid.querySelectorAll('.svc-card').forEach(function (card) {
       card.classList.toggle('hidden', filter !== 'all' && card.dataset.category !== filter);
@@ -153,9 +154,10 @@ const SERVICES = [
   // up — the point is visitors are being redirected away from it).
   let maintainedKeys = new Set();
 
-  async function checkMaintenance() {
+  async function checkMaintenance(signal) {
     try {
-      const res = await fetch('/api/bf/maintenance/status');
+      const res = await fetch('/api/bf/maintenance/status', { cache: 'no-store', signal: signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       if (data.enabled && data.targetServices === 'all') {
         maintainedKeys = new Set(Object.values(NAME_TO_KEY));
@@ -169,108 +171,122 @@ const SERVICES = [
     }
   }
 
-  let isOnline = false;
-  let lastStatus = 'checking';
+  const mobileDot = document.getElementById('mobileDot');
+  const mobileStatus = document.getElementById('mobileStatus');
+  const KNOWN_NAMES = SERVICES.map(function (s) { return s.name; });
+  let checking = false;
 
-  function updateUI(online, status, pct, services) {
-    isOnline = online;
-    lastStatus = status;
-    
-    // Nav
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
+  function summary(online, status) {
+    if (!online) return 'Status unavailable';
+    return status === 'degraded' ? 'Some services degraded' : 'All systems operational';
+  }
+
+  // `services` is null when the status API could not be reached: the cards then
+  // keep their last known state, as the offline banner says, instead of all
+  // flipping to "offline" because this page lost its connection.
+  function updateUI(online, status, services) {
+    const degraded = online && status === 'degraded';
+
     if (navStatus) {
       navStatus.classList.toggle('offline', !online);
-      navStatus.classList.toggle('degraded', online && status === 'degraded');
+      navStatus.classList.toggle('degraded', degraded);
       navDot.classList.toggle('offline', !online);
-      navText.textContent = online ? (status === 'degraded' ? 'DEGRADED' : 'ONLINE') : 'OFFLINE';
+      setText(navText, online ? (degraded ? 'DEGRADED' : 'ONLINE') : 'OFFLINE');
       navText.classList.toggle('offline', !online);
-      navText.classList.toggle('degraded', online && status === 'degraded');
+      navText.classList.toggle('degraded', degraded);
     }
-    
-    // Footer
+
     if (footDot) footDot.classList.toggle('offline', !online);
-    if (footStatus) footStatus.textContent = online ? 'All systems operational' : 'Connection lost';
-    
-    // Offline banner
+    setText(footStatus, summary(online, status));
+    if (mobileDot) mobileDot.classList.toggle('offline', !online);
+    setText(mobileStatus, summary(online, status));
+
     if (offlineBanner) {
       offlineBanner.classList.toggle('show', !online);
-      if (!online) {
-        offlineMsg.textContent = 'Connection lost — showing last known status';
-      }
+      if (!online) offlineMsg.textContent = 'Status API unreachable — showing last known status';
     }
-    
-    // Service cards
+
     document.querySelectorAll('.svc-card').forEach(function (card) {
       const statusEl = card.querySelector('.svc-status span:last-child');
       const dot = card.querySelector('.svc-dot');
       const name = card.dataset.name;
-      const svc = services ? services.find(function (s) { return s.name === name; }) : null;
-      const up = svc ? svc.healthy : online;
       const underMaintenance = maintainedKeys.has(NAME_TO_KEY[name]);
+      let up;
+      if (services) {
+        const svc = services.find(function (s) { return s.name === name; });
+        up = svc ? svc.healthy === true : false;
+      } else {
+        if (!card.dataset.known && !underMaintenance) return;
+        up = card.dataset.known === 'up';
+      }
+      if (services) card.dataset.known = up ? 'up' : 'down';
 
       card.classList.toggle('maintenance', underMaintenance);
       card.classList.toggle('offline', !underMaintenance && !up);
       dot.classList.toggle('maintenance', underMaintenance);
       dot.classList.toggle('offline', !underMaintenance && !up);
-      statusEl.textContent = underMaintenance ? 'maintenance' : (up ? 'active' : 'offline');
+      setText(statusEl, underMaintenance ? 'maintenance' : (up ? 'active' : 'offline'));
+      card.setAttribute('aria-label', name + ' — ' + statusEl.textContent + ' (opens ' + card.hostname + ')');
     });
   }
-  
+
   async function checkHealth() {
-    await checkMaintenance();
+    if (checking) return;
+    checking = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(function () { controller.abort(); }, 5000);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(function () { controller.abort(); }, 3000);
-      
-      const res = await fetch(API_URL, { signal: controller.signal });
-      clearTimeout(timeout);
-      
+      await checkMaintenance(controller.signal);
+      const res = await fetch(API_URL, { signal: controller.signal, cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      
       const data = await res.json();
-      
-      // Validate response shape
-      if (!Array.isArray(data.services)) {
-        throw new Error('Unexpected response shape');
-      }
-      
-      // Check if any services are down
-      let onlineCount = 0;
-      let degraded = false;
-      
-      data.services.forEach(function (s) {
-        if (s.healthy) onlineCount++;
-        else if (s.degraded) degraded = true;
+      if (!data || !Array.isArray(data.services)) throw new Error('Unexpected response shape');
+
+      // Only judge the services this page lists. The status API may still
+      // report a retired one (e.g. Nginx Proxy Manager), which must not hold
+      // the whole site at "degraded" forever.
+      const services = data.services.filter(function (s) {
+        return s && KNOWN_NAMES.indexOf(s.name) !== -1;
       });
-      
-      const total = data.services.length;
-      const pct = total > 0 ? Math.round((onlineCount / total) * 100) : 0;
-      
+      const total = services.length;
+      const onlineCount = services.filter(function (s) { return s.healthy === true; }).length;
+      const degraded = services.some(function (s) { return !s.healthy && s.degraded; });
+
       if (total > 0 && onlineCount === total) {
-        updateUI(true, 'healthy', pct, data.services);
+        updateUI(true, 'healthy', services);
       } else if (total > 0 && (degraded || onlineCount > total / 2)) {
-        updateUI(true, 'degraded', pct, data.services);
+        updateUI(true, 'degraded', services);
       } else {
-        updateUI(false, 'offline', pct, data.services);
+        updateUI(false, 'offline', services);
       }
     } catch (err) {
       console.warn('Health check failed:', err.message);
-      updateUI(false, 'offline');
+      updateUI(false, 'offline', null);
+    } finally {
+      clearTimeout(timeout);
+      checking = false;
     }
   }
-  
-  // Initial check
+
   checkHealth();
-  
-  // Periodic check
-  setInterval(checkHealth, 30000);
-  
-  // Manual refresh
+  setInterval(function () {
+    if (!document.hidden) checkHealth();
+  }, 30000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) checkHealth();
+  });
+
   if (checkBtn) {
     checkBtn.addEventListener('click', function () {
-      checkBtn.textContent = 'CHECKING...';
+      const label = checkBtn.textContent;
+      checkBtn.textContent = 'Checking…';
       checkBtn.disabled = true;
       checkHealth().then(function () {
-        checkBtn.textContent = 'REFRESH STATUS';
+        checkBtn.textContent = label;
         checkBtn.disabled = false;
       });
     });
@@ -312,11 +328,14 @@ const SERVICES = [
     // Advance the server's sample locally, without extra requests or KV writes.
     const now = responseTime + elapsed;
     const knownNames = SERVICES.map(function (service) { return service.name; });
-    const validServices = data.services.filter(function (service) {
-      const trackingStart = service ? new Date(service.trackingStart).getTime() : NaN;
-      const lastCheck = service ? new Date(service.lastCheck).getTime() : NaN;
-      return service && typeof service.name === 'string' && knownNames.indexOf(service.name.trim()) !== -1
-        && (service.lastStatus === 'online' || service.lastStatus === 'offline')
+    // The API may still track a retired service; only the ones listed here count.
+    const listed = data.services.filter(function (service) {
+      return service && typeof service.name === 'string' && knownNames.indexOf(service.name.trim()) !== -1;
+    });
+    const validServices = listed.filter(function (service) {
+      const trackingStart = new Date(service.trackingStart).getTime();
+      const lastCheck = new Date(service.lastCheck).getTime();
+      return (service.lastStatus === 'online' || service.lastStatus === 'offline')
         && Number.isFinite(service.totalUptimeMs) && service.totalUptimeMs >= 0
         && Number.isFinite(service.observationMs) && service.observationMs >= 0
         && service.totalUptimeMs <= service.observationMs
@@ -325,13 +344,13 @@ const SERVICES = [
         && Number.isFinite(lastCheck) && lastCheck >= trackingStart && lastCheck <= responseTime;
     });
     const uniqueValidNames = new Set(validServices.map(function (service) { return service.name.trim(); }));
-    if (data.services.length !== knownNames.length
+    if (listed.length !== knownNames.length
       || validServices.length !== knownNames.length
       || uniqueValidNames.size !== knownNames.length) {
       clearUptimeDisplay();
       return;
     }
-    
+
     const projectedServices = validServices.map(function (service) {
       const observationMs = service.observationMs + elapsed;
       const totalUptimeMs = service.totalUptimeMs + (service.lastStatus === 'online' ? elapsed : 0);
@@ -441,9 +460,14 @@ const SERVICES = [
   const glow = document.getElementById('mouseGlow');
   if (!glow || window.matchMedia('(hover: none)').matches) return;
   
+  // transform (not left/top) so moving the glow never triggers layout.
+  let x = 0, y = 0, frame = 0;
   document.addEventListener('mousemove', function (e) {
-    glow.style.left = e.clientX + 'px';
-    glow.style.top = e.clientY + 'px';
+    x = e.clientX; y = e.clientY;
+    if (!frame) frame = requestAnimationFrame(function () {
+      frame = 0;
+      glow.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-50%)';
+    });
   }, { passive: true });
 })();
 
@@ -658,6 +682,16 @@ const SERVICES = [
   }, { threshold: 0.1 });
   
   observer.observe(canvas.parentElement);
+
+  // Stop the animation while the tab is in the background.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (animId) { cancelAnimationFrame(animId); animId = null; }
+    } else if (!reducedMotion && !animId && w && h) {
+      const r = canvas.parentElement.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight) { lastTime = 0; draw(0); }
+    }
+  });
   
   // Throttled resize — no jank during zoom or window resize
   window.addEventListener('resize', function () {
