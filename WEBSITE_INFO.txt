@@ -72,12 +72,12 @@ SECTIONS
      qBittorrent, Radarr, Sonarr, Envoy, Linux, Git
 
 4. HARDWARE SPECS
-   - CPU: 2x Xeon E5-2650 (16 Cores / 32 Threads)
-   - Memory: 64GB DDR3 ECC
+   - CPU: 4x Xeon E5-2650 across two Proxmox hosts (32 Cores / 64 Threads)
+   - Memory: 384GB DDR3 ECC (256 GB + 128 GB)
    - Storage: TrueNAS + RAID
    - Hypervisor: Proxmox VE (clustered, live migration)
    - Network: Cloudflare + Dual WAN (Cloudflare-only origin, ISP failover)
-   - Power: ~65W Idle
+   - Power: ~430W for both hypervisors (iDRAC average, 2026-12-12)
 
 5. ABOUT
    - Why Self-Host: Full control, privacy, no vendor lock-in

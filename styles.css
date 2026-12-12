@@ -787,3 +787,14 @@ button { font-family: var(--font); cursor: pointer; border: none; background: no
   :root { --max-w: 1400px; }
   .specs-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Weekly scheduled maintenance line (maintenance-notice.js) */
+.maint-schedule {
+  margin: -2rem auto 2rem; max-width: 46rem; text-align: center;
+  font-family: var(--mono); font-size: .8rem; line-height: 1.6; color: var(--text-mid);
+  border: 1px solid rgba(252, 211, 77, .18); border-radius: 999px; padding: .5em 1.2em;
+}
+.maint-schedule .ms-label { color: var(--amber); }
+.maint-schedule.soon, .maint-schedule.live { border-color: rgba(252, 211, 77, .5); background: rgba(252, 211, 77, .06); }
+.maint-schedule.live { color: var(--text); }
+@media (max-width: 600px) { .maint-schedule { border-radius: 12px; margin-top: -1.5rem; } }

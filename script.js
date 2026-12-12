@@ -153,12 +153,16 @@ const SERVICES = [
   // whether it actually still responds to health pings (it may be fully
   // up — the point is visitors are being redirected away from it).
   let maintainedKeys = new Set();
+  // True while the weekly scheduled maintenance window runs: services restart
+  // one at a time, so a service that is briefly down reads "maintenance".
+  let scheduledWindow = false;
 
   async function checkMaintenance(signal) {
     try {
       const res = await fetch('/api/bf/maintenance/status', { cache: 'no-store', signal: signal });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
+      scheduledWindow = !!(data.enabled && data.scheduled);
       if (data.enabled && data.targetServices === 'all') {
         maintainedKeys = new Set(Object.values(NAME_TO_KEY));
       } else if (data.enabled && data.targetServices === 'partial') {
@@ -182,6 +186,7 @@ const SERVICES = [
 
   function summary(online, status) {
     if (!online) return 'Status unavailable';
+    if (scheduledWindow) return 'Scheduled maintenance in progress';
     return status === 'degraded' ? 'Some services degraded' : 'All systems operational';
   }
 
@@ -189,13 +194,13 @@ const SERVICES = [
   // keep their last known state, as the offline banner says, instead of all
   // flipping to "offline" because this page lost its connection.
   function updateUI(online, status, services) {
-    const degraded = online && status === 'degraded';
+    const degraded = online && (status === 'degraded' || scheduledWindow);
 
     if (navStatus) {
       navStatus.classList.toggle('offline', !online);
       navStatus.classList.toggle('degraded', degraded);
       navDot.classList.toggle('offline', !online);
-      setText(navText, online ? (degraded ? 'DEGRADED' : 'ONLINE') : 'OFFLINE');
+      setText(navText, online ? (scheduledWindow ? 'MAINTENANCE' : (degraded ? 'DEGRADED' : 'ONLINE')) : 'OFFLINE');
       navText.classList.toggle('offline', !online);
       navText.classList.toggle('degraded', degraded);
     }
@@ -214,7 +219,7 @@ const SERVICES = [
       const statusEl = card.querySelector('.svc-status span:last-child');
       const dot = card.querySelector('.svc-dot');
       const name = card.dataset.name;
-      const underMaintenance = maintainedKeys.has(NAME_TO_KEY[name]);
+      let underMaintenance = maintainedKeys.has(NAME_TO_KEY[name]);
       let up;
       if (services) {
         const svc = services.find(function (s) { return s.name === name; });
@@ -224,6 +229,7 @@ const SERVICES = [
         up = card.dataset.known === 'up';
       }
       if (services) card.dataset.known = up ? 'up' : 'down';
+      if (scheduledWindow && !up) underMaintenance = true;
 
       card.classList.toggle('maintenance', underMaintenance);
       card.classList.toggle('offline', !underMaintenance && !up);

@@ -117,6 +117,7 @@
       <h2 class="section-title reveal-up">Active Services</h2>
       <p class="section-sub reveal-up">Running on bare metal. Zero cloud dependency.</p>
     </div>
+    <p class="maint-schedule" id="maintSchedule" role="status" aria-live="polite" hidden></p>
     <div class="offline-banner" id="offlineBanner" role="status">
       <span class="status-dot offline"></span>
       <span id="offlineMsg">Status API unreachable — showing last known status</span>
@@ -178,15 +179,15 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
         </div>
         <h3 class="spec-title">CPU</h3>
-        <p class="spec-value mono">2x Xeon E5-2650</p>
-        <p class="spec-desc">16 Cores / 32 Threads Total</p>
+        <p class="spec-value mono">4x Xeon E5-2650</p>
+        <p class="spec-desc">32 Cores / 64 Threads across two Proxmox hosts</p>
       </div>
       <div class="spec-card reveal-up">
         <div class="spec-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19v-8a2 2 0 012-2h8a2 2 0 012 2v8"/><rect x="2" y="19" width="20" height="4" rx="1"/><path d="M8 10v0"/><path d="M12 10v0"/><path d="M16 10v0"/></svg>
         </div>
         <h3 class="spec-title">Memory</h3>
-        <p class="spec-value mono">64GB DDR3 ECC</p>
+        <p class="spec-value mono">384GB DDR3 ECC</p>
         <p class="spec-desc">Error-Correcting Server RAM</p>
       </div>
       <div class="spec-card reveal-up">
@@ -218,8 +219,8 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         </div>
         <h3 class="spec-title">Power</h3>
-        <p class="spec-value mono">~65W Idle</p>
-        <p class="spec-desc">24/7 always-on efficiency</p>
+        <p class="spec-value mono">~430W</p>
+        <p class="spec-desc">Both hypervisors, measured by their iDRACs, 24/7</p>
       </div>
     </div>
   </div>
