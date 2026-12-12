@@ -7,3 +7,6 @@ README.md
 CLAUDE.md
 WEBSITE_INFO.txt
 .assetsignore
+wrangler.toml
+.github
+node_modules

@@ -1,0 +1,109 @@
+/* ============================================================
+   bytefort.xyz — maintenance notice
+   Shows the maintenance dialog when the maintenance worker reports
+   maintenance (the admin panel at /admin turns it on), and hides it
+   again when maintenance ends.
+   ============================================================ */
+(function () {
+  var SERVICE_NAMES = {
+    auth: 'Authentik', jellyfin: 'Jellyfin', seerr: 'Jellyseerr',
+    netbird: 'Netbird', ripper: 'Ripper', speedtest: 'Speed Test',
+    vault: 'Vaultwarden', homeassistant: 'Home Assistant'
+  };
+  var redirectedFrom = new URLSearchParams(location.search).get('service');
+
+  var overlay = document.getElementById('maintOverlay');
+  var titleEl = document.getElementById('maintTitle');
+  var msgEl = document.getElementById('maintMsg');
+  var countdownEl = document.getElementById('maintCountdown');
+  var closeBtn = document.getElementById('maintClose');
+  if (!overlay) return;
+
+  var dismissed = false;   // the visitor pressed OK for this maintenance window
+  var lastActivatedAt = null;
+  var remaining = 0;
+  var timer = null;
+  var returnFocus = null;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function renderCountdown() {
+    if (!countdownEl) return;
+    if (remaining <= 0) { countdownEl.textContent = ''; return; }
+    var h = Math.floor(remaining / 3600000);
+    var m = Math.floor((remaining % 3600000) / 60000);
+    var s = Math.floor((remaining % 60000) / 1000);
+    countdownEl.textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
+  }
+
+  function stopTimer() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  function show() {
+    if (!overlay.hidden) return;
+    returnFocus = document.activeElement;
+    overlay.hidden = false;
+    // next frame, so the opacity transition runs
+    requestAnimationFrame(function () {
+      overlay.classList.add('active');
+      if (closeBtn) closeBtn.focus();
+    });
+  }
+
+  function hide() {
+    stopTimer();
+    overlay.classList.remove('active');
+    overlay.hidden = true;
+    if (returnFocus && returnFocus.focus) returnFocus.focus();
+    returnFocus = null;
+  }
+
+  if (closeBtn) closeBtn.addEventListener('click', function () { dismissed = true; hide(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !overlay.hidden) { dismissed = true; hide(); }
+  });
+
+  function check() {
+    fetch('/api/bf/maintenance/status', { cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (!data || !data.enabled) {
+          dismissed = false;
+          lastActivatedAt = null;
+          if (!overlay.hidden) hide();
+          return;
+        }
+        // A new maintenance window brings the notice back even if the last one was dismissed.
+        if (data.activatedAt !== lastActivatedAt) {
+          lastActivatedAt = data.activatedAt;
+          dismissed = false;
+        }
+        if (dismissed) return;
+
+        var name = SERVICE_NAMES[redirectedFrom];
+        titleEl.textContent = name ? '⚙️ ' + name + ' is under maintenance' : '⚙️ Under Maintenance';
+        if (data.message) msgEl.textContent = data.message;
+
+        remaining = data.timeRemaining > 0 ? data.timeRemaining : 0;
+        renderCountdown();
+        stopTimer();
+        if (remaining > 0) {
+          timer = setInterval(function () {
+            remaining = Math.max(0, remaining - 1000);
+            renderCountdown();
+            if (remaining <= 0) stopTimer();
+          }, 1000);
+        }
+        show();
+      })
+      .catch(function () {});
+  }
+
+  check();
+  // Re-check every 30s so the notice appears or clears without a reload.
+  setInterval(function () { if (!document.hidden) check(); }, 30000);
+})();

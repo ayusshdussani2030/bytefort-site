@@ -4,70 +4,56 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>bytefort.xyz — Self-Hosted Services</title>
-  <meta name="description" content="9 self-hosted services on bare metal hardware. Zero cloud." />
+  <meta name="description" content="A homelab of self-hosted services running on bare metal at home, with live status for every one." />
+  <link rel="canonical" href="https://bytefort.xyz/" />
+  <meta name="theme-color" content="#030508" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bytefort.xyz" />
+  <meta property="og:title" content="bytefort.xyz — Self-Hosted Services" />
+  <meta property="og:description" content="A homelab of self-hosted services running on bare metal at home, with live status for every one." />
+  <meta property="og:url" content="https://bytefort.xyz/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="bytefort.xyz — Self-Hosted Services" />
+  <meta name="twitter:description" content="A homelab of self-hosted services running on bare metal at home, with live status for every one." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="styles.css" />
-  <style>
-    .maint-overlay {
-      position: fixed; inset: 0; z-index: 9999;
-      background: rgba(3,5,8,0.85);
-      backdrop-filter: blur(12px);
-      display: flex; align-items: center; justify-content: center;
-      opacity: 0; pointer-events: none;
-      transition: opacity .35s var(--ease);
-    }
-    .maint-overlay.active { opacity: 1; pointer-events: all; }
-    .maint-modal {
-      background: var(--bg-2); border: 1px solid var(--line-mid);
-      border-radius: 16px; padding: 2.5rem; max-width: 480px; width: 90%;
-      text-align: center;
-    }
-    .maint-modal h2 {
-      font-size: 1.5rem; font-weight: 700; margin-bottom: .75rem;
-      color: var(--amber);
-    }
-    .maint-modal p { color: var(--text-mid); line-height: 1.7; margin-bottom: 1.5rem; }
-    .maint-modal .countdown {
-      font-family: var(--mono); font-size: 1.3rem; color: var(--amber);
-      font-weight: 600; margin-bottom: 1.5rem;
-    }
-    .maint-modal .btn {
-      padding: .65rem 1.5rem; background: var(--cyan); color: #000;
-      border: none; border-radius: 8px; font-weight: 600; font-size: .85rem;
-      cursor: pointer; font-family: var(--font); transition: all .2s;
-    }
-    .maint-modal .btn:hover { opacity: .9; }
-  </style>
+  <link rel="preconnect" href="https://api.bytefort.xyz" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/script.js" defer></script>
+  <script src="/maintenance-notice.js" defer></script>
 </head>
 <body>
 
-<div class="maint-overlay" id="maintOverlay">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<div class="maint-overlay" id="maintOverlay" role="dialog" aria-modal="true" aria-labelledby="maintTitle" aria-describedby="maintMsg" hidden>
   <div class="maint-modal">
     <h2 id="maintTitle">⚙️ Under Maintenance</h2>
     <p id="maintMsg">We're doing some maintenance on the homelab. Everything will be back up in a few hours.</p>
     <div class="countdown" id="maintCountdown"></div>
-    <button class="btn" onclick="document.getElementById('maintOverlay').classList.remove('active')">OK</button>
+    <button class="btn" type="button" id="maintClose">OK</button>
   </div>
 </div>
 
-<div class="mouse-glow" id="mouseGlow"></div>
-<div class="progress-bar" id="progressBar"></div>
+<div class="mouse-glow" id="mouseGlow" aria-hidden="true"></div>
+<div class="progress-bar" id="progressBar" aria-hidden="true"></div>
 
 <!-- NAVBAR -->
-<nav id="navbar">
+<nav id="navbar" aria-label="Primary">
   <div class="nav-inner">
-    <a href="#" class="nav-logo">
+    <a href="#top" class="nav-logo" aria-label="bytefort.xyz — back to top">
       <span class="logo-bracket">[</span>bf<span class="logo-bracket">]</span><span class="logo-tld">.xyz</span>
     </a>
     <div class="nav-right">
-      <div class="nav-status" id="navStatus">
+      <div class="nav-status" id="navStatus" role="status" aria-live="polite">
         <span class="status-dot" id="navDot"></span>
         <span class="status-text" id="navText">CHECKING</span>
       </div>
-       <button class="hamburger" id="hamburger" aria-label="Menu" aria-controls="mobileMenu" aria-expanded="false">
+      <button class="hamburger" id="hamburger" type="button" aria-label="Menu" aria-controls="mobileMenu" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
     </div>
@@ -81,42 +67,44 @@
     <li><a href="#specs" class="mobile-link">Specs</a></li>
     <li><a href="#about" class="mobile-link">About</a></li>
   </ul>
-  <div class="mobile-status"><span class="status-dot"></span><span>All systems operational</span></div>
+  <div class="mobile-status"><span class="status-dot" id="mobileDot"></span><span id="mobileStatus">Checking…</span></div>
 </div>
 
+<main id="main">
+
 <!-- HERO -->
-<section class="s-hero">
-  <canvas id="heroCanvas"></canvas>
-  <div class="hero-orb hero-orb--1"></div>
-  <div class="hero-orb hero-orb--2"></div>
+<section class="s-hero" id="top">
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="hero-orb hero-orb--1" aria-hidden="true"></div>
+  <div class="hero-orb hero-orb--2" aria-hidden="true"></div>
   <div class="hero-content">
     <div class="hero-eyebrow reveal-up">
-      <span class="status-dot"></span>
+      <span class="status-dot" aria-hidden="true"></span>
       <span class="mono">// SELF-HOSTED SERVICES</span>
     </div>
     <h1 class="hero-name reveal-up">
       <span class="gradient-text">SERVICES</span>
     </h1>
-    <p class="hero-desc reveal-up"><span class="typed-text" id="typedText"></span></p>
+    <p class="hero-desc reveal-up"><span class="typed-text" id="typedText" aria-hidden="true"></span><span class="sr-only">Self-hosted. Always on.</span></p>
     <div class="hero-stats reveal-up">
       <div class="hs-item">
         <span class="hs-num mono" id="svcCount">—</span>
         <span class="hs-label mono">Services</span>
       </div>
-      <div class="hs-sep"></div>
+      <div class="hs-sep" aria-hidden="true"></div>
       <div class="hs-item">
         <span class="hs-num mono" id="uptimeDays">—</span>
         <span class="hs-label mono">Days Tracked</span>
       </div>
-      <div class="hs-sep"></div>
+      <div class="hs-sep" aria-hidden="true"></div>
       <div class="hs-item">
-        <div style="display:flex;align-items:baseline;gap:.05em"><span class="hs-num mono" id="uptimePct">—</span><span class="hs-suf mono" id="uptimeSuf" hidden>%</span></div>
+        <div class="hs-pct"><span class="hs-num mono" id="uptimePct">—</span><span class="hs-suf mono" id="uptimeSuf" hidden>%</span></div>
         <span class="hs-label mono">Estimated Uptime</span>
       </div>
     </div>
     <div class="hero-actions reveal-up">
       <a href="#services" class="btn-primary">View Services</a>
-      <button class="btn-outline" id="checkBtn">Refresh Status</button>
+      <button class="btn-outline" id="checkBtn" type="button">Refresh Status</button>
     </div>
   </div>
 </section>
@@ -129,25 +117,26 @@
       <h2 class="section-title reveal-up">Active Services</h2>
       <p class="section-sub reveal-up">Running on bare metal. Zero cloud dependency.</p>
     </div>
-    <div class="offline-banner" id="offlineBanner">
+    <div class="offline-banner" id="offlineBanner" role="status">
       <span class="status-dot offline"></span>
-      <span id="offlineMsg">Connection lost — showing last known status</span>
+      <span id="offlineMsg">Status API unreachable — showing last known status</span>
     </div>
     <div class="filter-bar" role="group" aria-label="Filter by category">
-      <button class="filter-btn active" data-filter="all">All</button>
-      <button class="filter-btn" data-filter="infrastructure">Infrastructure</button>
-      <button class="filter-btn" data-filter="media">Media</button>
-      <button class="filter-btn" data-filter="network">Network</button>
+      <button class="filter-btn active" type="button" data-filter="all" aria-pressed="true">All</button>
+      <button class="filter-btn" type="button" data-filter="infrastructure" aria-pressed="false">Infrastructure</button>
+      <button class="filter-btn" type="button" data-filter="media" aria-pressed="false">Media</button>
+      <button class="filter-btn" type="button" data-filter="network" aria-pressed="false">Network</button>
     </div>
     <div class="services-grid" id="servicesGrid"></div>
   </div>
 </section>
 
 <!-- TECH STACK MARQUEE -->
-<section class="s-marquee">
-  <div class="marquee-track">
+<section class="s-marquee" aria-label="Tech stack">
+  <p class="sr-only">Built with Proxmox, Cloudflare, Debian, Docker, Jellyfin, Authentik, qBittorrent, Radarr, Sonarr, Envoy, Linux, Git.</p>
+  <div class="marquee-track" aria-hidden="true">
     <div class="marquee-content">
-      <span>VMware</span><span class="marquee-sep">◆</span>
+      <span>Proxmox</span><span class="marquee-sep">◆</span>
       <span>Cloudflare</span><span class="marquee-sep">◆</span>
       <span>Debian</span><span class="marquee-sep">◆</span>
       <span>Docker</span><span class="marquee-sep">◆</span>
@@ -156,10 +145,10 @@
       <span>qBittorrent</span><span class="marquee-sep">◆</span>
       <span>Radarr</span><span class="marquee-sep">◆</span>
       <span>Sonarr</span><span class="marquee-sep">◆</span>
-      <span>Nginx</span><span class="marquee-sep">◆</span>
+      <span>Envoy</span><span class="marquee-sep">◆</span>
       <span>Linux</span><span class="marquee-sep">◆</span>
       <span>Git</span><span class="marquee-sep">◆</span>
-      <span>VMware</span><span class="marquee-sep">◆</span>
+      <span>Proxmox</span><span class="marquee-sep">◆</span>
       <span>Cloudflare</span><span class="marquee-sep">◆</span>
       <span>Debian</span><span class="marquee-sep">◆</span>
       <span>Docker</span><span class="marquee-sep">◆</span>
@@ -168,7 +157,7 @@
       <span>qBittorrent</span><span class="marquee-sep">◆</span>
       <span>Radarr</span><span class="marquee-sep">◆</span>
       <span>Sonarr</span><span class="marquee-sep">◆</span>
-      <span>Nginx</span><span class="marquee-sep">◆</span>
+      <span>Envoy</span><span class="marquee-sep">◆</span>
       <span>Linux</span><span class="marquee-sep">◆</span>
       <span>Git</span><span class="marquee-sep">◆</span>
     </div>
@@ -185,7 +174,7 @@
     </div>
     <div class="specs-grid">
       <div class="spec-card reveal-up">
-        <div class="spec-icon">
+        <div class="spec-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
         </div>
         <h3 class="spec-title">CPU</h3>
@@ -193,7 +182,7 @@
         <p class="spec-desc">16 Cores / 32 Threads Total</p>
       </div>
       <div class="spec-card reveal-up">
-        <div class="spec-icon">
+        <div class="spec-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19v-8a2 2 0 012-2h8a2 2 0 012 2v8"/><rect x="2" y="19" width="20" height="4" rx="1"/><path d="M8 10v0"/><path d="M12 10v0"/><path d="M16 10v0"/></svg>
         </div>
         <h3 class="spec-title">Memory</h3>
@@ -201,31 +190,31 @@
         <p class="spec-desc">Error-Correcting Server RAM</p>
       </div>
       <div class="spec-card reveal-up">
-        <div class="spec-icon">
+        <div class="spec-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="12" x2="6" y2="12.01"/><line x1="10" y1="12" x2="10" y2="12.01"/></svg>
         </div>
         <h3 class="spec-title">Storage</h3>
-        <p class="spec-value mono">4.76TB VMFS</p>
-        <p class="spec-desc">Enterprise RAID Array</p>
+        <p class="spec-value mono">TrueNAS + RAID</p>
+        <p class="spec-desc">Shared ZFS pool and PERC RAID arrays</p>
       </div>
       <div class="spec-card reveal-up">
-        <div class="spec-icon">
+        <div class="spec-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 9h3v3H7z"/><path d="M14 9h3v3h-3z"/><path d="M7 16h3v3H7z"/></svg>
         </div>
         <h3 class="spec-title">Hypervisor</h3>
-        <p class="spec-value mono">VMware ESXi</p>
-        <p class="spec-desc">Virtualization Layer</p>
+        <p class="spec-value mono">Proxmox VE</p>
+        <p class="spec-desc">Clustered, with live migration</p>
       </div>
       <div class="spec-card reveal-up">
-        <div class="spec-icon">
+        <div class="spec-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
         </div>
         <h3 class="spec-title">Network</h3>
-        <p class="spec-value mono">Cloudflare Tunnel</p>
-        <p class="spec-desc">Zero open ports, global CDN</p>
+        <p class="spec-value mono">Cloudflare + Dual WAN</p>
+        <p class="spec-desc">Cloudflare-only origin, automatic ISP failover</p>
       </div>
       <div class="spec-card reveal-up">
-        <div class="spec-icon">
+        <div class="spec-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
         </div>
         <h3 class="spec-title">Power</h3>
@@ -236,7 +225,7 @@
   </div>
 </section>
 
-<!-- ABOUT / ABOUT -->
+<!-- ABOUT -->
 <section class="s-about" id="about">
   <div class="container">
     <div class="about-content">
@@ -251,11 +240,11 @@
         </div>
         <div class="about-card reveal-up">
           <h3>Bare Metal</h3>
-          <p>Running on a Dell PowerEdge R720 server with dual Xeon processors. No virtualization overhead — every service gets direct hardware access when needed.</p>
+          <p>Running on Dell PowerEdge R720 servers with dual Xeon processors. Proxmox spreads the services across the cluster and can move them between machines while they run.</p>
         </div>
         <div class="about-card reveal-up">
           <h3>Zero Cloud</h3>
-          <p>All services run on-premise. Cloudflare Tunnel provides secure internet access without opening any ports. Data never leaves my hardware unless I route it.</p>
+          <p>All services run on-premise. Cloudflare is the only way in: the home firewall accepts web traffic from Cloudflare and nothing else. Data never leaves my hardware unless I route it.</p>
         </div>
       </div>
     </div>
@@ -272,6 +261,8 @@
   </div>
 </section>
 
+</main>
+
 <!-- FOOTER -->
 <footer class="site-footer">
   <div class="container footer-inner">
@@ -279,83 +270,15 @@
       <span class="footer-logo mono"><span class="logo-bracket">[</span>bf<span class="logo-bracket">]</span><span class="logo-tld">.xyz</span></span>
       <span class="footer-tag mono">// Self-hosted. Always on.</span>
     </div>
-    <div class="footer-status">
+    <div class="footer-status" role="status" aria-live="polite">
       <span class="status-dot" id="footDot"></span>
-      <span class="mono" id="footStatus">Checking...</span>
+      <span class="mono" id="footStatus">Checking…</span>
     </div>
   </div>
 </footer>
 
 <!-- TOAST -->
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-<script src="script.js"></script>
-
-<!-- Maintenance check -->
-<script>
-(function() {
-  var SERVICE_NAMES = {
-    auth: 'Authentik', jellyfin: 'Jellyfin', seerr: 'Jellyseerr',
-    netbird: 'Netbird', npm: 'Nginx Proxy Manager', ripper: 'Ripper',
-    speedtest: 'Speed Test', vault: 'Vaultwarden', homeassistant: 'Home Assistant'
-  };
-  var redirectedFrom = new URLSearchParams(location.search).get('service');
-
-  var overlay = document.getElementById('maintOverlay');
-  var titleEl = document.getElementById('maintTitle');
-  var msgEl = document.getElementById('maintMsg');
-  var countdownEl = document.getElementById('maintCountdown');
-  var checked = false;
-
-  function check() {
-    if (checked) return;
-    checked = true;
-
-    fetch('/api/bf/maintenance/status')
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
-        if (data.enabled) {
-          if (redirectedFrom && SERVICE_NAMES[redirectedFrom]) {
-            titleEl.textContent = '⚙️ ' + SERVICE_NAMES[redirectedFrom] + ' is under maintenance';
-          }
-          if (data.message) msgEl.textContent = data.message;
-          overlay.classList.add('active');
-
-          if (data.timeRemaining && data.timeRemaining > 0) {
-            var remaining = data.timeRemaining;
-            function tick() {
-              remaining = Math.max(0, remaining);
-              var h = Math.floor(remaining / 3600000);
-              var m = Math.floor((remaining % 3600000) / 60000);
-              var s = Math.floor((remaining % 60000) / 1000);
-              if (countdownEl) {
-                countdownEl.textContent = [
-                  String(h).padStart(2, '0'),
-                  String(m).padStart(2, '0'),
-                  String(s).padStart(2, '0')
-                ].join(':');
-              }
-              if (remaining <= 0) {
-                clearInterval(timer);
-                overlay.classList.remove('active');
-                return;
-              }
-              remaining -= 1000;
-            }
-            tick();
-            var timer = setInterval(tick, 1000);
-          }
-        }
-      })
-      .catch(function() {});
-  }
-
-  check();
-
-  // Re-check every 30s in case maintenance ends
-  setInterval(check, 30000);
-})();
-</script>
 
 </body>
 </html>
