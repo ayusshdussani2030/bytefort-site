@@ -64,6 +64,49 @@
     if (e.key === 'Escape' && !overlay.hidden) { dismissed = true; hide(); }
   });
 
+  var scheduleEl = document.getElementById('maintSchedule');
+  
+  function istTime(d) {
+    return d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  function istDay(d) {
+    return d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
+  }
+
+  // The weekly window, as the homelab publishes it (data.schedule):
+  // { nextStart, nextEnd (ISO), summary }.
+  function renderSchedule(data) {
+    if (!scheduleEl) return;
+    var sch = data && data.schedule;
+    var live = !!(data && data.enabled && data.scheduled);
+    var start = sch && sch.nextStart ? new Date(sch.nextStart) : null;
+    var end = sch && sch.nextEnd ? new Date(sch.nextEnd) : null;
+    if (!live && (!start || isNaN(start) || !end || isNaN(end))) { scheduleEl.hidden = true; return; }
+    var text, label;
+    if (live) {
+      label = 'Scheduled maintenance in progress';
+      text = (end && !isNaN(end) ? ' until ' + istTime(end) + ' IST' : '') +
+        '. Services restart one at a time and are back within a few minutes each.';
+    } else if (Date.now() >= start.getTime() && Date.now() < end.getTime()) {
+      label = 'Scheduled maintenance window';
+      text = ' now, until ' + istTime(end) + ' IST.';
+    } else {
+      label = 'Next scheduled maintenance';
+      text = ': ' + istDay(start) + ', ' + istTime(start) + '–' + istTime(end) + ' IST' +
+        (sch.summary ? ' · ' + sch.summary : '');
+    }
+    var soon = !live && start && start.getTime() - Date.now() < 24 * 3600000;
+    scheduleEl.textContent = '';
+    var l = document.createElement('span');
+    l.className = 'ms-label';
+    l.textContent = label;
+    scheduleEl.appendChild(l);
+    scheduleEl.appendChild(document.createTextNode(text));
+    scheduleEl.classList.toggle('live', live);
+    scheduleEl.classList.toggle('soon', !!soon);
+    scheduleEl.hidden = false;
+  }
+
   function check() {
     fetch('/api/bf/maintenance/status', { cache: 'no-store' })
       .then(function (r) {
@@ -71,6 +114,7 @@
         return r.json();
       })
       .then(function (data) {
+        renderSchedule(data);
         if (!data || !data.enabled) {
           dismissed = false;
           lastActivatedAt = null;
@@ -85,7 +129,8 @@
         if (dismissed) return;
 
         var name = SERVICE_NAMES[redirectedFrom];
-        titleEl.textContent = name ? '⚙️ ' + name + ' is under maintenance' : '⚙️ Under Maintenance';
+        titleEl.textContent = name ? '⚙️ ' + name + ' is under maintenance'
+          : (data.scheduled ? '⚙️ Scheduled maintenance' : '⚙️ Under Maintenance');
         if (data.message) msgEl.textContent = data.message;
 
         remaining = data.timeRemaining > 0 ? data.timeRemaining : 0;

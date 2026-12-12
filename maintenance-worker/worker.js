@@ -173,7 +173,13 @@ async function handleRequest(req, env) {
     // ── Public status endpoint (no auth needed) ─────────
     if (url.pathname === '/api/bf/maintenance/status') {
       const state = await getState(kv);
+      // The weekly maintenance window, written by the homelab
+      // (homelab-config cloudflare/bytefort_maint_sync.py).
+      let schedule = null;
+      try { schedule = await kv.get('maintenance:schedule', 'json'); } catch (e) {}
       return json({
+        scheduled: state.activatedBy === 'homelab-maint',
+        schedule: schedule,
         enabled: state.enabled,
         message: state.message,
         estimatedRestore: state.estimatedRestore,

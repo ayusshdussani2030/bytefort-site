@@ -64,4 +64,6 @@ Admin API routes (all under `/api/bf`, `X-BF-Secret` header required except `log
 - `POST /maintenance/toggle`, `/maintenance/message`, `/maintenance/services` — mutate maintenance state
 - `GET /maintenance/status` — public, polled by `index.html` and `maintenance/index.html`
 
+**Weekly scheduled maintenance** (homelab rolling reboots, Sundays 00:30 IST) is driven from the homelab, not from here: `cloudflare/bytefort_maint_sync.py` in homelab-config writes KV key `maintenance:schedule` (`{nextStart, nextEnd, summary}`) and, while the window runs, sets `maintenance:state` to partial maintenance with no affected services and `activatedBy: "homelab-maint"` (so subdomains keep working). `/api/bf/maintenance/status` returns these as `schedule` and `scheduled`; the services section shows the next window, and during it down services read "maintenance" and the nav reads MAINTENANCE. The sync never touches maintenance that the admin panel turned on.
+
 Partial maintenance lets specific services through via `state.targetServices === 'partial'`: the worker matches the request's **subdomain** (`SUBDOMAIN_SERVICE_MAP` in `worker.js`, e.g. `jellyfin.bytefort.xyz` → `jellyfin`) against `state.affectedServices` — not the URL path, since services live on subdomains. Full maintenance blocks everything except `/admin`.
