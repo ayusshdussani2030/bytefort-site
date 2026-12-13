@@ -1,121 +1,152 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="robots" content="noindex, nofollow" />
-  <title>[bf].xyz — Deployments</title>
-  <meta name="description" content="Live status of homelab deployments." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <style>
-    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-    :root {
-      --cyan: #67e8f9; --green: #4ade80; --amber: #fcd34d; --red: #f87171; --purple: #c4b5fd;
-      --bg: #05070b; --bg-2: #0c1018; --bg-3: #131a28; --bg-4: #1a2030;
-      --text: #e2e8f0; --text-mid: #94a3b8; --text-dim: #64748b;
-      --line: rgba(148,176,210,0.07); --line-mid: rgba(148,176,210,0.16);
-      --font: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
-      --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
-    }
-    body { background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; min-height: 100vh; }
-    a { color: var(--cyan); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
-    .logo { font-family: var(--mono); font-weight: 600; color: var(--text); font-size: 1.1rem; }
-    .logo span { color: var(--cyan); }
-    .mono { font-family: var(--mono); }
-    .dim { color: var(--text-dim); }
-    .mid { color: var(--text-mid); }
-    h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.01em; }
-    h2 { font-size: 0.78rem; font-family: var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-mid); margin: 2.2rem 0 0.8rem; }
-    .card { background: var(--bg-2); border: 1px solid var(--line-mid); border-radius: 12px; padding: 1.1rem 1.2rem; }
-    .card + .card { margin-top: 0.8rem; }
-    .summary { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; }
-    .badge { margin-right: 0.4rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; padding: 0.3em 0.9em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
-    .s-running, .s-in_progress { color: var(--cyan); }
-    .s-queued, .s-waiting, .s-pending, .s-requested { color: var(--amber); }
-    .s-success { color: var(--green); }
-    .s-failure, .s-timed_out, .s-startup_failure { color: var(--red); }
-    .s-cancelled, .s-skipped, .s-neutral, .s-none, .s-idle { color: var(--text-dim); }
-    .big { font-size: 1.25rem; font-weight: 600; }
-    .meta { font-family: var(--mono); font-size: 0.78rem; color: var(--text-mid); }
-    .run-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
-    .run-title { font-weight: 600; }
-    .bar { height: 6px; background: var(--bg-4); border-radius: 999px; overflow: hidden; margin: 0.7rem 0 0.4rem; }
-    .bar > i { display: block; height: 100%; background: var(--cyan); border-radius: 999px; transition: width .6s ease; }
-    .bar.over > i { background: var(--amber); }
-    .bar.fail > i { background: var(--red); }
-    .bar.ok > i { background: var(--green); }
-    table { width: 100%; border-collapse: collapse; margin-top: 0.8rem; font-size: 0.88rem; }
-    th { text-align: left; font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); font-weight: 500; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line-mid); }
-    td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-    td.n { font-family: var(--mono); white-space: nowrap; }
-    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 0.5em; vertical-align: middle; }
-    .s-in_progress .dot, .s-running .dot { animation: pulse 1.2s ease-in-out infinite; }
-    @keyframes pulse { 50% { opacity: 0.3; } }
-    @media (prefers-reduced-motion: reduce) { .s-in_progress .dot, .s-running .dot { animation: none; } .bar > i { transition: none; } }
-    .mini { width: 90px; height: 4px; background: var(--bg-4); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 0.4rem; }
-    .mini > i { display: block; height: 100%; background: var(--cyan); }
-    .steps { font-family: var(--mono); font-size: 0.75rem; color: var(--text-mid); margin-top: 0.3rem; }
-    .fail-note { color: var(--red); font-family: var(--mono); font-size: 0.78rem; }
-    .empty { color: var(--text-dim); font-family: var(--mono); font-size: 0.85rem; }
-    .warn { border-color: rgba(252,211,77,.4); color: var(--amber); font-family: var(--mono); font-size: 0.82rem; }
-    .unlock { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-    input[type=password] { background: var(--bg-3); color: var(--text); border: 1px solid var(--line-mid); border-radius: 8px; padding: 0.45rem 0.7rem; font-family: var(--mono); }
-    button { background: var(--bg-3); color: var(--cyan); border: 1px solid var(--line-mid); border-radius: 8px; padding: 0.45rem 0.9rem; font-family: var(--mono); cursor: pointer; }
-    button:hover { border-color: var(--cyan); }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-    @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } .hide-sm { display: none; } }
-    details summary { cursor: pointer; color: var(--text-mid); font-family: var(--mono); font-size: 0.8rem; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Deployments · bytefort</title>
+<meta name="description" content="Live status of homelab deployments." />
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)" />
+<meta name="color-scheme" content="light dark" />
+<script>/* theme before first paint: saved choice (bf_theme), else the system setting */try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/styles.css" />
+<!-- Part of the main site: same stylesheet, header and theme. The worker lets /styles.css,
+     /shell.js and this page through the maintenance gate, so it works during maintenance. -->
+<style>
+.page{padding-top:40px;padding-bottom:10px}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:26px;align-items:end}
+.hero h1{font-size:clamp(2.4rem,6vw,3.8rem);margin:0 0 12px}
+.blurb{color:var(--ink-soft);margin:0;max-width:44ch}
+.card{background:var(--paper-hi);border:var(--edge);border-radius:12px;box-shadow:var(--pop);padding:16px 18px;overflow-x:auto}
+.summary{display:flex;gap:14px;align-items:center}
+.summary .big{font-weight:800;font-size:1.25rem;letter-spacing:-.02em;line-height:1.2}
+.owner{margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;box-shadow:3px 3px 0 var(--shade)}
+.owner b{font:600 .74rem var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.owner .meta{margin-right:auto}
+.owner input{font:500 .86rem var(--mono);color:var(--ink);background:var(--paper);border:var(--edge);border-radius:8px;padding:6px 10px;min-width:0;width:180px}
+.owner button{font:700 .86rem var(--display);color:var(--k);background:var(--orange);border:var(--edge);border-radius:999px;padding:6px 14px;box-shadow:2px 2px 0 var(--shade);cursor:pointer}
+.owner button:active{transform:translate(2px,2px);box-shadow:none}
+.page h2{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.5rem;letter-spacing:-.03em;margin:34px 0 12px}
+.page h2 small{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.page a{color:var(--link)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid2 h2{font-size:1.15rem}
+.stack{display:grid;gap:14px}.stack>*,.grid2>*{min-width:0}
+.badge{display:inline-block;font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:3px 8px;border:1.5px solid var(--line);border-radius:6px;white-space:nowrap;background:var(--paper-lo);color:var(--ink);vertical-align:2px}
+.badge.s-running,.badge.s-in_progress{background:var(--orange);color:var(--k);border-color:var(--k)}
+.badge.s-queued,.badge.s-waiting,.badge.s-pending,.badge.s-requested{background:var(--t-wait)}
+.badge.s-success{background:var(--t-go)}
+.badge.s-failure,.badge.s-timed_out,.badge.s-startup_failure{background:var(--t-stop)}
+.summary .badge{font-size:.78rem;padding:6px 10px;border-width:2px}
+span.s-running,span.s-in_progress{color:var(--link)}
+span.s-queued,span.s-waiting,span.s-pending,span.s-requested{color:var(--wait)}
+span.s-success{color:var(--go)}
+span.s-failure,span.s-timed_out,span.s-startup_failure{color:var(--stop)}
+span.s-cancelled,span.s-skipped,span.s-neutral,span.s-none,span.s-idle{color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;border:1.5px solid var(--line);margin-right:6px;vertical-align:0}
+.s-in_progress .dot,.s-running .dot{animation:pulse 1s steps(2) infinite}
+@keyframes pulse{50%{opacity:.25}}
+.meta{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.run-head{display:flex;justify-content:space-between;gap:6px 18px;flex-wrap:wrap}
+.run-title{font-weight:800;font-size:1.08rem;letter-spacing:-.01em}
+.run.live{border-left:8px solid var(--orange)}
+.belt{height:16px;background:var(--paper-lo);border:var(--edge);border-radius:6px;overflow:hidden;margin:12px 0 6px}
+.belt>i{display:block;height:100%;background:repeating-linear-gradient(-45deg,var(--orange) 0 8px,#ff7a3d 8px 16px);background-size:22.6px 22.6px;animation:belt 1s linear infinite;transition:width .6s ease}
+@keyframes belt{to{background-position:22.6px 0}}
+.page table{width:100%;border-collapse:collapse;margin-top:10px;font-size:.9rem}
+.page th{text-align:left;font:600 .68rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:6px 8px;border-bottom:var(--edge)}
+.page td{padding:7px 8px;border-bottom:1px dashed var(--rule);vertical-align:top}
+.page tr:last-child td{border-bottom:0}
+td.n{font-family:var(--mono);white-space:nowrap}
+.mini{width:80px;height:8px;background:var(--paper-lo);border:1.5px solid var(--line);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
+.mini>i{display:block;height:100%;background:var(--orange)}.mini>i.over{background:var(--wait-led)}
+.steps{font:.74rem var(--mono);color:var(--muted);margin-top:3px}
+.fail-note{color:var(--stop);font:600 .78rem var(--mono)}
+.empty{font:.86rem var(--mono);color:var(--muted);padding:6px 2px}
+.empty::before{content:'· ';color:var(--orange)}
+.warn{background:var(--t-wait);font:600 .84rem var(--mono);margin-top:14px}
+.log-row{padding:12px 0;border-bottom:1px dashed var(--rule)}.log-row:last-child{border-bottom:0}
+details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);margin-top:6px}
+.page-foot{font:.76rem var(--mono);color:var(--muted);margin:30px 0 10px}
+@media (max-width:820px){.hero,.grid2{grid-template-columns:1fr}.hide-sm{display:none}}
+@media (max-width:480px){.mini{width:44px}td.n{white-space:normal}.owner input{width:100%}.page td,.page th{padding:6px 4px}}
+</style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <a class="logo" href="/"><span>[</span>bf<span>]</span>.xyz</a>
-    <div class="unlock" id="unlock">
-      <span class="meta" id="modeText">Public view</span>
-      <input type="password" id="pw" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" />
-      <button type="button" id="pwBtn">Show details</button>
-    </div>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="shell bar-in">
+    <a class="logo" href="/" aria-label="bytefort home">
+      <span class="logo-box" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="logo-word">bytefort</span>
+    </a>
+    <nav class="links" aria-label="Primary">
+      <a href="/#rack">Services</a>
+      <a href="/#guts">Platform</a>
+      <a href="/#iron">Hardware</a>
+      <a href="/status">Status</a>
+      <a href="/deployments" aria-current="page">Deployments</a>
+    </nav>
+    <button class="mode" type="button" id="themeToggle" aria-label="Switch light or dark mode" title="Switch light or dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
+    <a class="lamp" href="/status" aria-label="Live status"><span class="led" id="lampLed"></span><span id="lampText">warming up</span></a>
+  </div>
+</header>
 
-  <h1>Deployments</h1>
-  <p class="mid" style="margin-top:.3rem">What the homelab is deploying right now, with each step, how long it usually takes, and when it should finish.</p>
-
-  <div class="card summary" style="margin-top:1.4rem" id="summary">
-    <span class="badge s-idle" id="sumBadge">LOADING</span>
+<main id="main" class="shell page">
+  <section class="hero">
     <div>
-      <div class="big" id="sumText">Reading status…</div>
-      <div class="meta" id="sumMeta"></div>
+      <p class="kicker">the assembly line · every change, checked then shipped</p>
+      <h1>Deploy<span class="hl">ments</span></h1>
+      <p class="blurb">Every change to the homelab rolls down this line: checked, merged, then deployed. Here is what is on it right now, how long each step usually takes, and when it should be done.</p>
     </div>
+    <div class="card summary" id="summary" role="status" aria-live="polite">
+      <span class="badge s-idle" id="sumBadge">LOADING</span>
+      <div><div class="big" id="sumText">Reading status…</div><div class="meta" id="sumMeta"></div></div>
+    </div>
+  </section>
+
+  <div class="card owner" id="unlock">
+    <b>owner view</b>
+    <span class="meta" id="modeText">Public view</span>
+    <input type="password" id="pw" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" />
+    <button type="button" id="pwBtn">Show details</button>
   </div>
   <div class="card warn" id="stale" hidden></div>
 
-  <h2>Running now</h2>
-  <div id="live"><div class="empty">Nothing is deploying.</div></div>
+  <h2>On the line <small>running now</small></h2>
+  <div class="stack" id="live"><div class="empty">Nothing is deploying.</div></div>
 
   <div class="grid2">
     <div>
-      <h2>Merged, deploying next</h2>
+      <h2>Loading dock <small>merged, next</small></h2>
       <div class="card" id="queued"><div class="empty">Nothing waiting.</div></div>
     </div>
     <div>
-      <h2>Open pull requests</h2>
+      <h2>In review <small>open PRs</small></h2>
       <div class="card" id="open"><div class="empty">None.</div></div>
     </div>
   </div>
 
-  <h2>Recent deploys</h2>
+  <h2>Logbook <small>recent deploys</small></h2>
   <div class="card" id="history"><div class="empty">No recent deploys.</div></div>
 
-  <p class="meta" style="margin-top:2rem" id="footer"></p>
-</div>
+  <p class="page-foot" id="footer"></p>
+</main>
 
+
+<footer class="foot">
+  <div class="shell foot-in">
+    <span class="foot-word">bytefort<span>.xyz</span></span>
+    <nav aria-label="Footer"><a href="/">Services</a><a href="/status">Status</a><a href="/status/feed.atom">Atom feed</a></nav>
+    <span class="foot-meta">the assembly line</span>
+  </div>
+</footer>
+<script src="/shell.js"></script>
 <script>
 (function () {
   'use strict';
@@ -180,7 +211,7 @@
   }
 
   function renderRun(r, live) {
-    var card = el('div', 'card');
+    var card = el('div', 'card run' + (live ? ' live' : ''));
     var head = el('div', 'run-head');
     var left = el('div');
     var title = el('div', 'run-title');
@@ -215,7 +246,7 @@
     var jobs = r.jobs || [];
     var done = jobs.filter(function (j) { return j.status === 'completed'; }).length;
     if (live) {
-      var bar = el('div', 'bar');
+      var bar = el('div', 'belt');
       var pct = jobs.length ? done / jobs.length : 0;
       var i = el('i'); i.style.width = Math.max(3, Math.round(pct * 100)) + '%';
       bar.appendChild(i);
@@ -244,7 +275,7 @@
         else if (j.status === 'in_progress' && j.startedAt) {
           tm.textContent = dur(now() - t(j.startedAt));
           var p = progress(j.startedAt, j.typicalSec);
-          if (p !== null) { var mb = el('span', 'mini'); var mi = el('i'); mi.style.width = Math.min(100, Math.round(p * 100)) + '%'; if (p > 1) mi.style.background = 'var(--amber)'; mb.appendChild(mi); tm.appendChild(mb); }
+          if (p !== null) { var mb = el('span', 'mini'); var mi = el('i'); mi.style.width = Math.min(100, Math.round(p * 100)) + '%'; if (p > 1) mi.className = 'over'; mb.appendChild(mi); tm.appendChild(mb); }
         } else tm.textContent = '–';
         tr.appendChild(tm);
         tr.appendChild(el('td', 'n dim hide-sm', j.typicalSec ? dur(j.typicalSec * 1000) : '–'));
@@ -328,14 +359,14 @@
     list($('open'), prs.open || [], 'None.', function (p) {
       var tr = el('tr');
       var a = el('td', 'n'); a.appendChild(prLink(p)); tr.appendChild(a);
-      tr.appendChild(el('td', null, (isDetail && p.title ? p.title : '') + (p.draft ? ' (draft)' : '') + (p.deploys ? '' : (isDetail ? ' · no deploy' : 'no deploy needed'))));
+      tr.appendChild(el('td', null, [isDetail && p.title ? p.title : '', p.draft ? 'draft' : '', p.deploys ? '' : 'no deploy needed'].filter(Boolean).join(' · ')));
       var s = el('td', 'n'); var st = p.ci === 'running' ? 'running' : p.ci; s.appendChild(dotText(st, 'CI ' + (LABEL[st] || st).toLowerCase())); tr.appendChild(s);
       return tr;
     });
 
     var hist = $('history'); hist.textContent = '';
     if (!past.length) hist.appendChild(el('div', 'empty', 'No recent deploys.'));
-    past.forEach(function (r) { var c = renderRun(r, false); c.className = ''; c.style.padding = '.6rem 0'; c.style.borderBottom = '1px solid var(--line)'; hist.appendChild(c); });
+    past.forEach(function (r) { var c = renderRun(r, false); c.className = 'log-row'; hist.appendChild(c); });
 
     $('footer').textContent = 'Status from ' + ago(snap.generatedAt) + (isDetail ? ' · detailed view' : ' · public view: titles, step names and links are hidden') + ' · refreshes every 5 s';
   }
