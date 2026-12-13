@@ -11,7 +11,7 @@ const hour = 60 * 60 * 1000;
 function harness(t, initial = null) {
   t.mock.timers.enable({ apis: ['Date'], now: start });
   const offline = new Set();
-  t.mock.method(globalThis, 'fetch', async (url) => new Response('', { status: offline.has(url) ? 503 : 200 }));
+  t.mock.method(globalThis, 'fetch', async (url) => new Response('', { status: offline.has(url.split(/[?&]bf_probe=/)[0]) ? 503 : 200 }));
   let record = initial;
   let reads = 0;
   let writes = 0;
@@ -177,7 +177,12 @@ test('a target new to the record starts its own history without resetting the ot
 });
 
 test('an expected app 401 counts online, the Authentik redirect never does', async (t) => {
+  const seen = [];
   t.mock.method(globalThis, 'fetch', async (url) => {
+    seen.push(url);
+    if (url.includes('n8n')) return new Response('<h1>n8n is down for maintenance</h1>', { status: 503 });
+    if (url.includes('code.')) return new Response('bad gateway', { status: 503 });
+    if (url.includes('frigate')) return new Response('', { status: 502 });
     if (url.includes('portainer')) return new Response('', { status: 401 });
     if (url.includes('wazuh')) return new Response('', { status: 302, headers: { location: 'https://wazuh.bytefort.xyz/outpost.goauthentik.io/start' } });
     if (url.includes('netbox')) return new Response('', { status: 401 });
@@ -190,6 +195,11 @@ test('an expected app 401 counts online, the Authentik redirect never does', asy
   assert.equal(by.Wazuh, 'offline');
   assert.equal(by.NetBox, 'offline'); // 401 only counts where the target expects it
   assert.ok(!('expect' in data.services[0]));
+  assert.equal(by.n8n, 'maintenance');
+  assert.equal(by['code-server'], 'offline');
+  assert.equal(by.Frigate, 'offline');
+  assert.ok(seen.every((u) => /[?&]bf_probe=\d+$/.test(u)), 'every probe is cache-busted');
+  assert.equal(data.status, 'degraded');
 });
 
 test('dashboard ticks locally, accepts old transition timestamps, and stops on fetch failure', async () => {
