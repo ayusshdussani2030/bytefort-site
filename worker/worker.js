@@ -113,18 +113,25 @@ function timestampMs(value) {
 // Authentik-gated services as down (their probes hit the login redirect), which held
 // the dashboard near 81%. A target added later starts its own history on the next
 // run instead of resetting everybody else's.
-const SNAPSHOT_VERSION = 3;
+// Version 4 (2026-12-13): planned maintenance (Envoy's 503 maintenance page) is its own
+// state. It is recorded as maintenanceMs and left out of uptime, instead of counting as
+// down. Restarted once more because v3 had already counted the afternoon's maintenance
+// as downtime.
+const SNAPSHOT_VERSION = 4;
+const STATES = ['online', 'offline', 'maintenance'];
 
 function validAccounting(snapshot, name, checkpoint) {
   const status = snapshot.services?.[name];
   const accounting = snapshot.accounting?.[name];
   const start = timestampMs(accounting?.trackingStart);
   const since = timestampMs(accounting?.statusSince);
-  return (status === 'online' || status === 'offline')
+  const maint = accounting?.maintenanceMs;
+  return STATES.includes(status)
+    && Number.isFinite(maint) && maint >= 0
     && Number.isFinite(start) && start <= checkpoint
     && Number.isFinite(since) && since >= start && since <= checkpoint
     && Number.isFinite(accounting?.totalUptimeMs)
-    && accounting.totalUptimeMs >= 0 && accounting.totalUptimeMs <= checkpoint - start;
+    && accounting.totalUptimeMs >= 0 && accounting.totalUptimeMs + maint <= checkpoint - start;
 }
 
 function validSnapshot(snapshot, now) {
@@ -143,13 +150,15 @@ function statusSnapshot(healthData, previous) {
   const now = timestampMs(healthData.timestamp);
   const elapsed = previous ? now - timestampMs(previous.checkedAt) : 0;
   for (const service of healthData.services) {
-    services[service.name] = service.healthy ? 'online' : 'offline';
+    const status = STATES.includes(service.status) ? service.status : (service.healthy ? 'online' : 'offline');
+    services[service.name] = status;
     const prior = previous?.accounting?.[service.name];
     const priorStatus = prior ? previous.services[service.name] : undefined;
     accounting[service.name] = {
       trackingStart: prior?.trackingStart || healthData.timestamp,
-      statusSince: prior && priorStatus === service.status ? prior.statusSince : healthData.timestamp,
+      statusSince: prior && priorStatus === status ? prior.statusSince : healthData.timestamp,
       totalUptimeMs: (prior?.totalUptimeMs || 0) + (priorStatus === 'online' ? elapsed : 0),
+      maintenanceMs: (prior?.maintenanceMs || 0) + (priorStatus === 'maintenance' ? elapsed : 0),
     };
   }
   return {
@@ -207,11 +216,15 @@ function uptimeResponse(snapshot) {
     const observationMs = accounting ? now - timestampMs(accounting.trackingStart) : 0;
     // Assume the last recorded state continues; reads never persist elapsed time.
     const totalUptimeMs = accounting ? accounting.totalUptimeMs + (online ? elapsed : 0) : null;
-    const uptimePct = observationMs > 0 ? (totalUptimeMs / observationMs) * 100 : null;
+    const maintenanceMs = accounting ? accounting.maintenanceMs + (status === 'maintenance' ? elapsed : 0) : null;
+    // Planned maintenance is not downtime: uptime is measured over the time outside it.
+    const countedMs = observationMs - (maintenanceMs || 0);
+    const uptimePct = countedMs > 0 ? (totalUptimeMs / countedMs) * 100 : null;
     return {
       name: target.name,
       uptimePct,
       totalUptimeMs,
+      maintenanceMs,
       trackingStart: accounting?.trackingStart || null,
       observationMs,
       trackingDays: accounting ? observationMs / 86400000 : null,
