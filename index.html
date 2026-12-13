@@ -6,8 +6,10 @@
   <title>bytefort · the rack, live</title>
   <meta name="description" content="Every service in the bytefort homelab, drawn as the rack it runs in, with live status: media, home automation, security, monitoring and automation, self-hosted on bare metal." />
   <link rel="canonical" href="https://bytefort.xyz/" />
-  <meta name="theme-color" content="#f3efe6" />
-  <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <script>/* theme before first paint: saved choice, else the system setting */try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bytefort.xyz" />
@@ -21,6 +23,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
+  <script src="/shell.js" defer></script>
+  <script src="/catalog.js" defer></script>
   <script src="/script.js" defer></script>
 </head>
 <body>
@@ -34,11 +38,13 @@
       <span class="logo-word">bytefort</span>
     </a>
     <nav class="links" aria-label="Primary">
-      <a href="#rack">Rack</a>
-      <a href="#guts">Guts</a>
-      <a href="#iron">Iron</a>
+      <a href="#rack">Services</a>
+      <a href="#guts">Platform</a>
+      <a href="#iron">Hardware</a>
+      <a href="/status">Status</a>
       <a href="/deployments">Deployments</a>
     </nav>
+    <button class="mode" type="button" id="themeToggle" aria-label="Switch to dark mode" title="Switch to dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
     <div class="lamp" id="lamp" role="status" aria-live="polite"><span class="led" id="lampLed"></span><span id="lampText">warming up</span></div>
   </div>
 </header>
@@ -52,11 +58,25 @@
       <h1>Everything I run,<br><span class="hl">blinking live.</span></h1>
       <p class="blurb">Media, home automation, security, monitoring and automation, on three Dell servers in a rack at home. Every light below is checked from the internet, right now.</p>
     </div>
-    <div class="board" aria-label="Live summary">
-      <div class="tile"><span class="tile-k">services</span><span class="tile-v" id="statServices">—</span></div>
-      <div class="tile tile-go"><span class="tile-k">public &amp; up</span><span class="tile-v" id="statOnline">—</span></div>
-      <div class="tile tile-wide"><span class="tile-k" id="statUptimeLabel">uptime</span><span class="tile-v" id="statUptime">—</span></div>
-    </div>
+    <figure class="hero-rack" id="heroRack" aria-label="Live rack: every public service, checked from the internet">
+     <div class="hr-body" id="heroBody">
+      <div class="hr-top">
+        <span class="hr-brand"><i class="led on" aria-hidden="true"></i>bf-rack · live</span>
+        <span class="hr-clock mono" id="heroClock">--:-- IST</span>
+      </div>
+      <div class="hr-lcd">
+        <div><span class="lcd-k">services</span><span class="lcd-v" id="statServices">—</span></div>
+        <div><span class="lcd-k">up now</span><span class="lcd-v ok" id="statOnline">—</span></div>
+        <div><span class="lcd-k" id="statUptimeLabel">uptime</span><span class="lcd-v" id="statUptime">—</span></div>
+      </div>
+      <div class="hr-blades" id="heroBlades"></div>
+      <div class="hr-spark">
+        <svg id="heroSpark" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true"><path class="sp-area" d=""/><path class="sp-line" d=""/></svg>
+        <span class="mono" id="heroSparkCap">round-trip · warming up</span>
+      </div>
+     </div>
+    </figure>
+  </div>
   </div>
   <div class="shell">
     <div class="strip" id="maintNotice" role="status" aria-live="polite" hidden></div>
@@ -68,7 +88,7 @@
 <section class="sect" id="rack" aria-labelledby="rackTitle">
   <div class="shell">
     <div class="sect-head">
-      <h2 id="rackTitle">The rack</h2>
+      <h2 id="rackTitle" data-u="U01 · services">The rack</h2>
       <div class="key" aria-label="Legend">
         <span><b class="badge b-public">open</b> anyone</span>
         <span><b class="badge b-signin">sso</b> sign in first</span>
@@ -82,15 +102,15 @@
 
 <section class="sect sect-dark" id="guts" aria-labelledby="gutsTitle">
   <div class="shell">
-    <div class="sect-head"><h2 id="gutsTitle">The guts</h2><p class="note">What the services stand on. None of it faces the internet.</p></div>
-    <ol class="guts" id="platformGrid"></ol>
+    <div class="sect-head" data-reveal><h2 id="gutsTitle" data-u="U02 · platform">The guts</h2><p class="note">What the services stand on. None of it faces the internet.</p></div>
+    <ol class="guts" id="platformGrid" data-reveal></ol>
   </div>
 </section>
 
 <section class="sect" id="iron" aria-labelledby="ironTitle">
   <div class="shell">
-    <div class="sect-head"><h2 id="ironTitle">The iron</h2><p class="note">Real numbers, read off the machines.</p></div>
-    <div class="iron">
+    <div class="sect-head" data-reveal><h2 id="ironTitle" data-u="U03 · hardware">The iron</h2><p class="note">Real numbers, read off the machines.</p></div>
+    <div class="iron" data-reveal>
       <div class="spec"><span class="spec-n">2×</span><span class="spec-t">Dell PowerEdge R720</span><span class="spec-d">Proxmox VE cluster. Guests hop between them live.</span></div>
       <div class="spec"><span class="spec-n">64</span><span class="spec-t">threads · 4× Xeon E5-2650</span><span class="spec-d">32 cores across both hosts.</span></div>
       <div class="spec"><span class="spec-n">384<small>GB</small></span><span class="spec-t">DDR3 ECC</span><span class="spec-d">Error-correcting server memory.</span></div>
@@ -106,7 +126,7 @@
 <footer class="foot">
   <div class="shell foot-in">
     <span class="foot-word">bytefort<span>.xyz</span></span>
-    <nav aria-label="Footer"><a href="/deployments">Deployments</a><a href="https://api.bytefort.xyz/metrics" rel="noopener">Status API</a></nav>
+    <nav aria-label="Footer"><a href="/status">Status</a><a href="/deployments">Deployments</a><a href="/status/feed.atom">Atom feed</a><a href="https://api.bytefort.xyz/metrics" rel="noopener">Status API</a></nav>
     <span class="foot-meta" id="checkedAt"></span>
   </div>
 </footer>

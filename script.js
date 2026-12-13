@@ -5,50 +5,9 @@
 (function () {
   'use strict';
 
-  // key = the subdomain, and the key maintenance uses (affectedServices).
-  // probe = the service's name in the status API; null = not probed (LAN only).
-  // access: public (open), signin (Authentik in front), lan (home LAN / NetBird only).
-  var SERVICES = [
-    { key: 'auth', name: 'Authentik', cat: 'access', access: 'public', probe: 'Authentik', desc: 'Single sign-on and passkeys for every service here.' },
-    { key: 'vault', name: 'Vaultwarden', cat: 'access', access: 'public', probe: 'Vaultwarden', desc: 'Family password manager, with a cloud standby that takes over if home goes down.' },
-    { key: 'netbird', name: 'NetBird', cat: 'access', access: 'public', probe: 'Netbird', desc: 'WireGuard mesh VPN: the way into the LAN-only services from anywhere.' },
-
-    { key: 'jellyfin', name: 'Jellyfin', cat: 'media', access: 'public', probe: 'Jellyfin', desc: 'Movies and TV, streamed privately with hardware transcoding.' },
-    { key: 'seerr', name: 'Jellyseerr', cat: 'media', access: 'public', probe: 'Jellyseerr', desc: 'Request a movie or show; it is found and added to Jellyfin.' },
-    { key: 'ripper', name: 'Ripper', cat: 'media', access: 'signin', probe: 'Ripper', desc: 'Download video and audio from the web into the library.' },
-    { key: 'sonarr', name: 'Sonarr', cat: 'media', access: 'lan', probe: null, desc: 'TV series automation.' },
-    { key: 'radarr', name: 'Radarr', cat: 'media', access: 'lan', probe: null, desc: 'Movie automation.' },
-    { key: 'prowlarr', name: 'Prowlarr', cat: 'media', access: 'lan', probe: null, desc: 'Indexer manager for Sonarr and Radarr.' },
-    { key: 'bazarr', name: 'Bazarr', cat: 'media', access: 'lan', probe: null, desc: 'Subtitles, synced automatically to each release.' },
-    { key: 'qbit', name: 'qBittorrent', cat: 'media', access: 'lan', probe: null, desc: 'Downloads, on an isolated VM.' },
-
-    { key: 'homeassistant', name: 'Home Assistant', cat: 'home', access: 'public', probe: 'Home Assistant', desc: 'Lights, speakers, climate and automations, with single sign-on.' },
-    { key: 'frigate', name: 'Frigate', cat: 'home', access: 'signin', probe: 'Frigate', desc: 'Camera recorder with GPU object detection on 8 cameras.' },
-
-    { key: 'monitoring', name: 'Checkmk', cat: 'ops', access: 'signin', probe: 'Checkmk', desc: 'Monitors every host, switch, disk and service; alerts feed the self-healer.' },
-    { key: 'wazuh', name: 'Wazuh', cat: 'ops', access: 'signin', probe: 'Wazuh', desc: 'Security monitoring (SIEM) with an agent on every machine.' },
-    { key: 'portainer', name: 'Portainer', cat: 'ops', access: 'signin', probe: 'Portainer', desc: 'Containers across all the VMs.' },
-    { key: 'netbox', name: 'NetBox', cat: 'ops', access: 'signin', probe: 'NetBox', desc: 'Source of truth for devices, addresses and cabling.' },
-    { key: 'pdm', name: 'Proxmox Datacenter Manager', cat: 'ops', access: 'lan', probe: null, desc: 'One view of both Proxmox hosts.' },
-    { key: 'fleet', name: 'Fleet', cat: 'ops', access: 'lan', probe: null, desc: 'Device management and inventory for the family computers.' },
-
-    { key: 'speedtest', name: 'Speed Test', cat: 'network', access: 'signin', probe: 'Speed Test', desc: 'Measure your connection to the homelab.' },
-    { key: 'pihole', name: 'Pi-hole', cat: 'network', access: 'lan', probe: null, desc: 'Network-wide ad blocking, in a high-availability pair.' },
-    { key: 'unifi', name: 'UniFi', cat: 'network', access: 'lan', probe: null, desc: 'Wi-Fi access points.' },
-
-    { key: 'n8n', name: 'n8n', cat: 'dev', access: 'signin', probe: 'n8n', desc: 'Workflow automation: daily digests, alerts and audits.' },
-    { key: 'code', name: 'code-server', cat: 'dev', access: 'signin', probe: 'code-server', desc: 'VS Code in the browser.' },
-    { key: 'gitlab', name: 'GitLab', cat: 'dev', access: 'lan', probe: null, desc: 'Backup mirror of every GitHub repository.' }
-  ];
-
-  var CATS = [
-    { id: 'access', label: 'Access & security' },
-    { id: 'media', label: 'Media' },
-    { id: 'home', label: 'Home' },
-    { id: 'ops', label: 'Monitoring & operations' },
-    { id: 'network', label: 'Network' },
-    { id: 'dev', label: 'Automation & development' }
-  ];
+  // The service catalogue lives in catalog.js (shared with /status).
+  var SERVICES = window.BF_CATALOG.SERVICES;
+  var CATS = window.BF_CATALOG.CATS;
 
   var PLATFORM = [
     ['Proxmox VE cluster', 'Two hypervisors plus a quorum vote on TrueNAS. Guests live-migrate between hosts.'],
@@ -99,6 +58,7 @@
     metrics: {},          // probe name -> 'online' | 'offline' | 'maintenance'
     metricsOk: null,      // null = not yet, true/false = last fetch
     uptime: {},           // probe name -> pct
+    latency: {},          // probe name -> ms of the last check
     maint: null,          // last /maintenance/status
     filter: 'all'
   };
@@ -131,18 +91,106 @@
       head.appendChild(el('span', null, list.length + 'U'));
       shelf.appendChild(head);
       var box = el('div', 'units');
-      list.forEach(function (s) { box.appendChild(renderUnit(s)); });
+      list.forEach(function (s, i) { var u = renderUnit(s); u.style.setProperty('--i', i); box.appendChild(u); });
       shelf.appendChild(box);
       shelves.appendChild(shelf);
     });
 
+    shelves.classList.add('reveal-on');
+    renderHero();
+
     var guts = $('platformGrid');
-    PLATFORM.forEach(function (p) {
+    PLATFORM.forEach(function (p, i) {
       var li = el('li');
+      li.style.setProperty('--i', i);
       li.appendChild(el('h3', null, p[0]));
       li.appendChild(el('p', null, p[1]));
       guts.appendChild(li);
     });
+  }
+
+
+  // ── The hero rack: one blade per public service, live ──────
+  var blades = {};
+  function renderHero() {
+    var box = $('heroBlades');
+    if (!box) return;
+    SERVICES.filter(function (s) { return s.probe; }).forEach(function (s) {
+      var b = el('div', 'blade');
+      var led = el('span', 'led');
+      led.setAttribute('aria-hidden', 'true');
+      b.appendChild(led);
+      b.appendChild(el('span', 'b-name', s.name));
+      var lat = el('span', 'b-lat'), bar = el('i');
+      lat.appendChild(bar);
+      b.appendChild(lat);
+      var ms = el('span', 'b-ms', '…');
+      b.appendChild(ms);
+      box.appendChild(b);
+      blades[s.probe] = { root: b, led: led, bar: bar, ms: ms };
+    });
+    tickClock();
+    setInterval(tickClock, 15000);
+    drawSpark();
+    tilt();
+  }
+  function paintHero() {
+    Object.keys(blades).forEach(function (name) {
+      var b = blades[name], v = state.metrics[name], lat = state.latency[name];
+      var kind = v === 'online' ? 'on' : v === 'maintenance' ? 'wait' : v ? 'down' : '';
+      setClass(b.led, 'led' + (kind ? ' ' + kind : ''));
+      setClass(b.root, 'blade' + (kind === 'down' ? ' is-down' : kind === 'wait' ? ' is-wait' : ''));
+      if (typeof lat === 'number' && v) {
+        b.bar.style.width = Math.max(6, Math.min(100, lat / 5)) + '%';
+        setText(b.ms, v === 'online' ? lat + 'ms' : v === 'maintenance' ? 'maint' : 'down');
+      }
+    });
+  }
+  function tickClock() { setText($('heroClock'), istTime(new Date()) + ' IST'); }
+  // Sparkline: the average probe round-trip of each check this browser has seen (last 40).
+  function drawSpark() {
+    var svg = $('heroSpark'); if (!svg) return;
+    var pts = [];
+    try { pts = JSON.parse(localStorage.getItem('bf_rtt') || '[]'); } catch (e) {}
+    pts = pts.filter(function (p) { return p && typeof p[1] === 'number'; }).slice(-40);
+    if (pts.length < 2) { setText($('heroSparkCap'), pts.length ? 'round-trip ' + pts[0][1] + 'ms' : 'round-trip · warming up'); return; }
+    var max = Math.max.apply(null, pts.map(function (p) { return p[1]; })) * 1.15 || 1;
+    var w = 200, h = 36, step = w / (pts.length - 1), d = '';
+    pts.forEach(function (p, i) { d += (i ? 'L' : 'M') + (i * step).toFixed(1) + ' ' + (h - 2 - (p[1] / max) * (h - 6)).toFixed(1); });
+    svg.querySelector('.sp-line').setAttribute('d', d);
+    svg.querySelector('.sp-area').setAttribute('d', d + 'L' + w + ' ' + h + 'L0 ' + h + 'Z');
+    setText($('heroSparkCap'), 'round-trip ' + pts[pts.length - 1][1] + 'ms');
+  }
+  function recordRtt(avg) {
+    var pts = [];
+    try { pts = JSON.parse(localStorage.getItem('bf_rtt') || '[]'); } catch (e) {}
+    pts.push([Date.now(), avg]);
+    // Keep the last 40 checks from the past 6 hours.
+    pts = pts.filter(function (p) { return Date.now() - p[0] < 6 * 3600000; }).slice(-40);
+    try { localStorage.setItem('bf_rtt', JSON.stringify(pts)); } catch (e) {}
+    drawSpark();
+  }
+  // The chassis leans toward the cursor, eased; it settles back when the cursor leaves.
+  function tilt() {
+    var body = $('heroBody'), wrap = $('heroRack');
+    if (!body || !window.matchMedia || !matchMedia('(pointer: fine)').matches) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var rest = [6, -14], goal = rest.slice(), cur = rest.slice(), raf = 0;
+    function frame() {
+      cur[0] += (goal[0] - cur[0]) * 0.08; cur[1] += (goal[1] - cur[1]) * 0.08;
+      body.style.setProperty('--rx', cur[0].toFixed(2) + 'deg');
+      body.style.setProperty('--ry', cur[1].toFixed(2) + 'deg');
+      raf = Math.abs(goal[0] - cur[0]) + Math.abs(goal[1] - cur[1]) > 0.02 ? requestAnimationFrame(frame) : 0;
+    }
+    function aim(x, y) { goal = [y, x]; if (!raf) raf = requestAnimationFrame(frame); }
+    document.addEventListener('pointermove', function (e) {
+      if (window.innerWidth <= 900) return;
+      var r = wrap.getBoundingClientRect();
+      var nx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
+      var ny = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
+      aim(Math.max(-1, Math.min(1, ny)) * -10 + 4, Math.max(-1, Math.min(1, nx)) * 22 - 6);
+    }, { passive: true });
+    document.addEventListener('pointerleave', function () { aim(rest[1], rest[0]); });
   }
 
   function renderUnit(s) {
@@ -269,6 +317,7 @@
     setClass($('lampLed'), 'led' + (kind2 ? ' ' + kind2 : ''));
     setText($('lampText'), text);
 
+    paintHero();
     paintMaintNotice(maint);
     paintSchedule();
     paintOverlayCountdown();
@@ -422,11 +471,17 @@
 
   function loadMetrics() {
     return getJSON(METRICS_URL, 12000).then(function (d) {
-      var next = {};
+      var next = {}, lat = {}, sum = 0, n = 0;
       (d.services || []).forEach(function (s) {
         if (s && s.name) next[s.name] = s.status === 'online' || s.status === 'maintenance' ? s.status : 'offline';
+        if (s && s.name && typeof s.latency === 'number') {
+          lat[s.name] = s.latency;
+          if (s.status === 'online') { sum += s.latency; n++; }
+        }
       });
       state.metrics = next;
+      state.latency = lat;
+      if (n) recordRtt(Math.round(sum / n));
       state.metricsOk = true;
       $('apiNotice').hidden = true;
       setText($('checkedAt'), 'lights checked ' + istTime(new Date(d.timestamp || Date.now())) + ' IST');
@@ -449,7 +504,7 @@
       if (n) {
         setText($('statUptime'), pctText(sum / n) + '%');
         var since = d.trackingStartedAt ? new Date(d.trackingStartedAt) : null;
-        setText($('statUptimeLabel'), since && !isNaN(since) ? 'uptime since ' + ist(since, { day: 'numeric', month: 'short' }) : 'uptime');
+        setText($('statUptimeLabel'), since && !isNaN(since) ? 'up since ' + ist(since, { day: 'numeric', month: 'short' }) : 'uptime');
       } else {
         setText($('statUptime'), '—');
         setText($('statUptimeLabel'), 'uptime (just started counting)');

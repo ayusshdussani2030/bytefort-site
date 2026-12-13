@@ -1,316 +1,203 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="robots" content="noindex, nofollow" />
-  <title>Admin — bytefort.xyz</title>
-  <meta name="description" content="bytefort maintenance admin panel" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <style>
-    .login-box, .status-card { border: 2px solid #17150f !important; box-shadow: 5px 5px 0 #17150f; }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --cyan: #d9480f;
-      --green: #138a45;
-      --amber: #9a6b00;
-      --danger: #c81e36;
-      --bg: #f3efe6;
-      --bg-1: #fffdf8;
-      --bg-2: #fffdf8;
-      --bg-3: #e7e1d3;
-      --text: #17150f;
-      --text-mid: #3d392f;
-      --text-dim: #625d51;
-      --font: 'Bricolage Grotesque', system-ui, sans-serif;
-      --mono: 'IBM Plex Mono', ui-monospace, monospace;
-      --line: rgba(23,21,15,0.14);
-      --line-mid: rgba(23,21,15,0.32);
-    }
-
-    body {
-      font-family: var(--font); background: var(--bg); color: var(--text);
-      min-height: 100vh; padding: 2rem 1rem;
-    }
-
-    a { color: inherit; text-decoration: none; }
-
-    .max-w { max-width: 720px; margin: 0 auto; }
-
-    /* Login */
-    .login-screen {
-      display: flex; align-items: center; justify-content: center;
-      min-height: 100vh;
-    }
-    .login-box {
-      background: var(--bg-2); border: 1px solid var(--line-mid);
-      border-radius: 16px; padding: 2.5rem; width: 100%; max-width: 380px;
-      text-align: center;
-    }
-    .login-box h1 {
-      font-family: var(--mono); font-size: 1.1rem; margin-bottom: .5rem;
-      color: var(--cyan);
-    }
-    .login-box p { font-size: .85rem; color: var(--text-mid); margin-bottom: 2rem; }
-    .login-box input {
-      width: 100%; padding: .75rem 1rem; background: var(--bg);
-      border: 1px solid var(--line-mid); border-radius: 8px;
-      color: var(--text); font-family: var(--mono); font-size: .85rem;
-      outline: none; margin-bottom: 1rem;
-    }
-    .login-box input:focus { border-color: var(--cyan); }
-    .login-box .btn {
-      width: 100%; padding: .75rem; background: #ff5b14; color: #17150f; border: 2px solid #17150f; box-shadow: 3px 3px 0 #17150f;
-      border: none; border-radius: 8px; font-weight: 600; font-size: .85rem;
-      cursor: pointer; transition: all .2s;
-    }
-    .login-box .btn:hover { opacity: .9; }
-    .login-box .btn:disabled { opacity: .5; cursor: not-allowed; }
-    .login-error { color: var(--danger); font-size: .78rem; margin-top: .75rem; min-height: 1.2em; }
-
-    /* Dashboard */
-    .dash { display: none; }
-    .dash.active { display: block; }
-
-    .dash-header {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line);
-    }
-    .dash-header h1 { font-size: 1.3rem; }
-    .dash-header h1 span { color: var(--cyan); }
-    .btn-logout {
-      font-family: var(--mono); font-size: .72rem; color: var(--text-dim);
-      border: 1px solid var(--line); padding: .4rem .9rem; border-radius: 6px;
-      background: transparent; cursor: pointer; transition: all .2s;
-    }
-    .btn-logout:hover { border-color: var(--line-mid); color: var(--text); }
-
-    /* Status card */
-    .status-card {
-      background: var(--bg-2); border: 1px solid var(--line-mid);
-      border-radius: 14px; padding: 1.5rem; margin-bottom: 1.5rem;
-    }
-    .status-card-header {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 1.25rem;
-    }
-    .status-card-header h2 { font-size: 1rem; font-weight: 600; }
-
-    /* Toggle switch */
-    .toggle {
-      position: relative; width: 52px; height: 28px;
-    }
-    .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
-    .toggle-track {
-      position: absolute; inset: 0; background: var(--bg-3); border-radius: 999px;
-      cursor: pointer; transition: background .3s;
-    }
-    .toggle-track::after {
-      content: ''; position: absolute; top: 3px; left: 3px;
-      width: 22px; height: 22px; background: var(--text-mid); border-radius: 50%;
-      transition: all .3s;
-    }
-    .toggle input:checked + .toggle-track { background: var(--green); }
-    .toggle input:checked + .toggle-track::after { transform: translateX(24px); background: #fff; }
-    .toggle input { cursor: pointer; }
-
-    /* Form fields */
-    .field { margin-bottom: 1.25rem; }
-    .field label {
-      display: block; font-size: .78rem; color: var(--text-dim);
-      font-family: var(--mono); letter-spacing: .08em; margin-bottom: .5rem;
-    }
-    .field input, .field textarea, .field select {
-      width: 100%; padding: .7rem .9rem; background: var(--bg);
-      border: 1px solid var(--line-mid); border-radius: 8px;
-      color: var(--text); font-family: var(--font); font-size: .9rem;
-      outline: none; transition: border-color .2s;
-    }
-    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--cyan); }
-    .field textarea { resize: vertical; min-height: 80px; }
-    .field select { cursor: pointer; }
-    .field-row {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
-    }
-    .field .hint { font-size: .72rem; color: var(--text-dim); margin-top: .35rem; font-family: var(--mono); }
-
-    /* Service checkboxes */
-    .svc-list { display: flex; flex-direction: column; gap: .5rem; }
-    .svc-check {
-      display: flex; align-items: center; gap: .75rem;
-      padding: .6rem .9rem; background: var(--bg); border: 1px solid var(--line);
-      border-radius: 8px; cursor: pointer; transition: all .2s;
-    }
-    .svc-check:hover { border-color: var(--line-mid); }
-    .svc-check input { accent-color: var(--cyan); width: 16px; height: 16px; cursor: pointer; }
-    .svc-check label { cursor: pointer; flex: 1; display: flex; justify-content: space-between; align-items: center; }
-    .svc-check .svc-url { font-family: var(--mono); font-size: .72rem; color: var(--text-dim); }
-
-    /* Buttons */
-    .btn-action {
-      padding: .65rem 1.5rem; border-radius: 8px; font-weight: 600; font-size: .82rem;
-      border: none; cursor: pointer; transition: all .2s; font-family: var(--font);
-    }
-    .btn-save {
-      background: #ff5b14; color: #17150f; border: 2px solid #17150f; box-shadow: 3px 3px 0 #17150f;
-    }
-    .btn-save:hover { opacity: .9; }
-    .btn-apply {
-      background: var(--bg-3); color: var(--text-mid); border: 1px solid var(--line);
-    }
-    .btn-apply:hover { border-color: var(--line-mid); }
-
-    /* Status info */
-    .info-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
-    }
-    .info-item {
-      background: var(--bg); border: 1px solid var(--line);
-      border-radius: 10px; padding: 1rem;
-    }
-    .info-item .label { font-size: .7rem; color: var(--text-dim); font-family: var(--mono); letter-spacing: .08em; text-transform: uppercase; margin-bottom: .35rem; }
-    .info-item .value { font-family: var(--mono); font-size: .9rem; color: var(--text); }
-
-    /* Section divider */
-    .divider {
-      border: none; border-top: 1px solid var(--line); margin: 2rem 0;
-    }
-
-    /* Toast */
-    .toast {
-      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(8px);
-      background: #fffdf8; border: 1px solid var(--line-mid);
-      border-radius: 10px; padding: .7rem 1.4rem; font-family: var(--mono);
-      font-size: .78rem; opacity: 0; pointer-events: none; z-index: 999;
-      transition: all .3s; white-space: nowrap;
-    }
-    .toast.ok { color: var(--green); }
-    .toast.err { color: var(--danger); }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    /* Redirect notice */
-    .redirect-notice {
-      display: none; background: var(--bg-2); border: 1px solid var(--line-mid);
-      border-radius: 14px; padding: 1.5rem; margin-bottom: 2rem; text-align: center;
-    }
-    .redirect-notice p { color: var(--text-mid); font-size: .9rem; margin-bottom: 1rem; }
-
-    @media (max-width: 520px) {
-      .field-row { grid-template-columns: 1fr; }
-      .info-grid { grid-template-columns: 1fr; }
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Admin · bytefort</title>
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)" />
+<meta name="color-scheme" content="light dark" />
+<script>/* theme before first paint: saved choice (bf_theme), else the system setting */try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/styles.css" />
+<style>
+.page{padding-top:40px;padding-bottom:30px}
+.login-screen{display:flex;justify-content:center;padding:6vh 0 10vh}
+.panel{position:relative;background:var(--paper-hi);border:var(--edge);border-radius:14px;box-shadow:var(--pop);padding:20px 22px}
+.panel::before,.panel::after{content:'';position:absolute;top:10px;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d6d0c1,#8d8676 60%,#4a463c)}
+.panel::before{left:10px}.panel::after{right:10px}
+.login-box{width:100%;max-width:420px;text-align:left}
+.login-box h1{font-size:clamp(2.2rem,6vw,3rem);margin:0 0 6px}
+.login-box p{color:var(--ink-soft);margin:0 0 18px}
+.login-box form{display:flex;gap:8px;flex-wrap:wrap}
+.login-box input{flex:1 1 200px}
+.login-error{color:var(--stop);font:600 .82rem var(--mono);min-height:1.4em;margin-top:10px}
+input,textarea,select{font:500 .92rem var(--mono);color:var(--ink);background:var(--paper);border:var(--edge);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+textarea{min-height:90px;resize:vertical;font-family:var(--display)}
+input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-offset:1px}
+.btn{font:700 .92rem var(--display);color:var(--k);background:var(--orange);border:var(--edge);border-color:var(--k);border-radius:999px;padding:8px 18px;box-shadow:3px 3px 0 var(--shade);cursor:pointer;text-decoration:none;display:inline-block}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shade)}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn.ghost{background:var(--paper-hi);color:var(--ink);border-color:var(--line)}
+.btn.small{font-size:.8rem;padding:4px 12px;box-shadow:2px 2px 0 var(--shade)}
+.dash{display:none}.dash.active{display:block}
+.dash-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:22px}
+.dash-head h1{font-size:clamp(2.4rem,6vw,3.6rem);margin:0}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+.stack{display:grid;gap:18px}
+.panel h2{font-weight:800;font-size:1.35rem;letter-spacing:-.02em;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.panel h2 small{font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.switch{position:relative;display:inline-flex;align-items:center;gap:10px;cursor:pointer;font:600 .78rem var(--mono);text-transform:uppercase}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{width:62px;height:32px;border-radius:999px;background:var(--metal);border:2px solid var(--line);position:relative;transition:background .3s}
+.switch .track::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--off-led);border:1.5px solid #000;transition:left .35s var(--ease-out),background .3s,box-shadow .3s}
+.switch input:checked + .track::after{left:33px;background:var(--wait-led);box-shadow:0 0 calc(10px * var(--glow) + 4px) rgba(245,184,0,.9)}
+.switch input:focus-visible + .track{outline:3px solid var(--orange);outline-offset:3px}
+.lcds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:var(--metal);border-radius:10px;padding:10px}
+.lcds>div{background:#070806;border:1px solid #2f2c25;border-radius:6px;padding:8px 10px}
+.lcds .k{display:block;font:600 .62rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:#8d8676}
+.lcds .v{display:block;font:600 1.05rem var(--mono);color:#ffb27a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field{display:grid;gap:6px;margin-top:12px}
+.field label,.flabel{font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.hint{font:.74rem var(--mono);color:var(--muted)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.svc-list,.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto;padding:2px}
+.svc-check{display:inline-flex}
+.svc-check input,.chip input{width:auto;accent-color:var(--orange);margin:0 6px 0 0}
+.svc-check label,.chip{display:inline-flex;align-items:center;font:600 .78rem var(--mono);border:1.5px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--paper);cursor:pointer}
+.svc-check{align-items:center;border:1.5px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--paper)}
+.svc-check label{border:0;padding:0;background:none}
+.svc-url{display:none}
+.field .chip,.field .svc-check label{text-transform:none;letter-spacing:0;color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.redirect-notice{display:none;margin-top:14px;font:.8rem var(--mono);color:var(--ink-soft)}
+.redirect-notice p{margin:0 0 8px}
+.note-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--rule)}
+.note-row:last-child{border-bottom:0}
+.tag{font:600 .66rem var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border:1.5px solid var(--line);border-radius:5px;background:var(--orange-soft)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;z-index:99;font:600 .86rem var(--mono);padding:10px 16px;border:var(--edge);border-radius:10px;box-shadow:var(--pop);transition:opacity .25s,transform .35s var(--ease-out);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.ok{background:var(--t-go);color:var(--ink)}.toast.err{background:var(--t-stop);color:var(--ink)}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.row2{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
-
-<!-- Login Screen -->
-<div class="login-screen" id="loginScreen">
-  <div class="login-box">
-    <h1>bytefort admin</h1>
-    <p>Enter your admin password to continue</p>
-    <form id="loginForm">
-      <input type="password" id="passwordInput" placeholder="Password" autocomplete="off" />
-      <button type="submit" class="btn" id="loginBtn">Sign In</button>
-    </form>
-    <div class="login-error" id="loginError"></div>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="shell bar-in">
+    <a class="logo" href="/" aria-label="bytefort home">
+      <span class="logo-box" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="logo-word">bytefort</span>
+    </a>
+    <nav class="links" aria-label="Primary">
+      <a href="/#rack">Services</a>
+      <a href="/status">Status</a>
+      <a href="/deployments">Deployments</a>
+      <a href="/admin" aria-current="page">Admin</a>
+    </nav>
+    <button class="mode" type="button" id="themeToggle" aria-label="Switch light or dark mode" title="Switch light or dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
   </div>
-</div>
+</header>
 
-<!-- Dashboard -->
-<div class="dash" id="dash">
-  <div class="max-w">
-    <div class="dash-header">
-      <h1>bytefort <span>admin</span></h1>
-      <button class="btn-logout" id="logoutBtn">Logout</button>
-    </div>
-
-    <div class="status-card">
-      <div class="status-card-header">
-        <h2>Maintenance Mode</h2>
-        <div class="toggle">
-          <input type="checkbox" id="maintToggle" />
-          <div class="toggle-track" onclick="document.getElementById('maintToggle').click()"></div>
-        </div>
-      </div>
-      <div class="info-grid" id="statusInfo">
-        <div class="info-item">
-          <div class="label">Status</div>
-          <div class="value" id="statusVal">—</div>
-        </div>
-        <div class="info-item">
-          <div class="label">Time Remaining</div>
-          <div class="value" id="timeRemaining">—</div>
-        </div>
-        <div class="info-item">
-          <div class="label">Started</div>
-          <div class="value" id="startedAt">—</div>
-        </div>
-        <div class="info-item">
-          <div class="label">Target</div>
-          <div class="value" id="targetVal">—</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="status-card">
-      <div class="status-card-header"><h2>Message</h2></div>
-      <div class="field">
-        <textarea id="messageInput" placeholder="What to tell visitors..."></textarea>
-        <div class="hint">Displayed on the maintenance page</div>
-      </div>
-    </div>
-
-    <hr class="divider" />
-
-    <div class="status-card">
-      <div class="status-card-header"><h2>Duration & Target</h2></div>
-
-      <div class="field-row">
-        <div class="field">
-          <label>DURATION</label>
-          <input type="number" id="durationInput" min="0" max="168" step="0.5" value="2" />
-          <div class="hint">Hours from now (0.5 = 30 min)</div>
-        </div>
-        <div class="field">
-          <label>TARGET</label>
-          <select id="targetSelect">
-            <option value="all">All Services</option>
-            <option value="partial">Partial (Specific Services)</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <div class="status-card" id="partialCard" style="display:none">
-      <div class="status-card-header"><h2>Affected Services</h2></div>
-      <div class="svc-list" id="svcList"></div>
-    </div>
-
-    <hr class="divider" />
-
-    <div class="status-card">
-      <div class="status-card-header"><h2>Actions</h2></div>
-      <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
-        <button class="btn-action btn-save" id="saveBtn">Save Configuration</button>
-        <button class="btn-action btn-apply" id="quickCancelBtn">Quick Cancel</button>
-      </div>
-    </div>
-
-    <hr class="divider" />
-
-    <div class="redirect-notice" id="redirectNotice">
-      <p>Maintenance is active on this server but your main site may have its own check. Use the quick link below to verify:</p>
-      <a href="/" id="previewLink" target="_blank" class="btn-action btn-save">Visit bytefort.xyz</a>
+<main id="main" class="shell page">
+  <!-- Login -->
+  <div class="login-screen" id="loginScreen">
+    <div class="panel login-box">
+      <p class="kicker">the back of the rack</p>
+      <h1>Owner <span class="hl">only.</span></h1>
+      <p>Password to flip maintenance and post status notes.</p>
+      <form id="loginForm">
+        <input type="password" id="passwordInput" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" />
+        <button type="submit" class="btn" id="loginBtn">Open up</button>
+      </form>
+      <div class="login-error" id="loginError" role="alert"></div>
     </div>
   </div>
-</div>
 
-<div class="toast" id="toast"></div>
+  <!-- Dashboard -->
+  <div class="dash" id="dash">
+    <div class="dash-head">
+      <div><p class="kicker">the back of the rack</p><h1>Control <span class="hl">panel</span></h1></div>
+      <button type="button" class="btn ghost" id="logoutBtn">Lock</button>
+    </div>
+    <div class="cols">
+      <div class="stack">
+        <section class="panel">
+          <h2>Maintenance switch
+            <label class="switch"><input type="checkbox" id="maintToggle" aria-label="Maintenance mode" /><span class="track"></span></label>
+          </h2>
+          <div class="lcds">
+            <div><span class="k">status</span><span class="v" id="statusVal">—</span></div>
+            <div><span class="k">time left</span><span class="v" id="timeRemaining">—</span></div>
+            <div><span class="k">started</span><span class="v" id="startedAt">—</span></div>
+            <div><span class="k">target</span><span class="v" id="targetVal">—</span></div>
+          </div>
+          <div class="field">
+            <label for="messageInput">Message for visitors</label>
+            <textarea id="messageInput" placeholder="What to tell visitors…"></textarea>
+            <span class="hint">Shown on the maintenance page. Saves as you type.</span>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="durationInput">Duration (hours)</label>
+              <input type="number" id="durationInput" min="0" max="168" step="0.5" value="2" />
+              <span class="hint">0.5 = 30 min. Drives the countdown.</span>
+            </div>
+            <div class="field">
+              <label for="targetSelect">Target</label>
+              <select id="targetSelect">
+                <option value="all">The whole site</option>
+                <option value="partial">Some services</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" id="partialCard" style="display:none">
+            <span class="flabel">Affected services</span>
+            <div class="svc-list" id="svcList"></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" id="saveBtn">Save</button>
+            <button type="button" class="btn ghost" id="quickCancelBtn">End maintenance now</button>
+          </div>
+          <div class="redirect-notice" id="redirectNotice">
+            <p>Maintenance is on. Check what visitors see:</p>
+            <a href="/" id="previewLink" target="_blank" rel="noopener" class="btn ghost small">Open bytefort.xyz</a>
+          </div>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel">
+          <h2>Status notes <small>shown on /status</small></h2>
+          <form id="noteForm">
+            <input type="hidden" id="noteId" />
+            <div class="field"><label for="noteTitle">Title</label><input id="noteTitle" maxlength="140" placeholder="Jellyfin is slow to start streams" /></div>
+            <div class="row2">
+              <div class="field"><label for="noteStatus">State</label>
+                <select id="noteStatus">
+                  <option value="investigating">investigating</option>
+                  <option value="identified">identified</option>
+                  <option value="monitoring">monitoring</option>
+                  <option value="resolved">resolved</option>
+                  <option value="scheduled">scheduled</option>
+                  <option value="note">note</option>
+                </select></div>
+              <div class="field"><label for="noteStart">Started</label><input type="datetime-local" id="noteStart" /></div>
+            </div>
+            <div class="row2">
+              <div class="field"><label for="noteEnd">Ended (blank = ongoing)</label><input type="datetime-local" id="noteEnd" /></div>
+              <div class="field"><span class="flabel">&nbsp;</span><span class="hint">Times are in this browser's time zone.</span></div>
+            </div>
+            <div class="field"><label for="noteBody">What happened</label><textarea id="noteBody" maxlength="4000" placeholder="Plain text. No addresses or secrets: this is public."></textarea></div>
+            <div class="field"><span class="flabel">Affected services</span><div class="chips" id="noteServices"></div></div>
+            <div class="actions"><button type="submit" class="btn" id="noteSave">Post note</button><button type="button" class="btn ghost" id="noteReset">Clear</button></div>
+          </form>
+        </section>
+        <section class="panel">
+          <h2>Posted notes</h2>
+          <div id="noteList"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/shell.js"></script>
+<script src="/catalog.js"></script>
 <script>
 (function () {
   const API = '/api/bf';
@@ -378,6 +265,7 @@
   async function showDash() {
     $('#loginScreen').style.display = 'none';
     $('#dash').classList.add('active');
+    loadNotes();
     await refresh(true);
     // Periodic poll only refreshes read-only status (toggle, countdown, etc) —
     // it must never repopulate the form fields below, or it silently wipes out
@@ -411,7 +299,7 @@
     toggle.checked = data.enabled;
 
     $('#statusVal').textContent = data.enabled ? 'ACTIVE' : 'OFF';
-    $('#statusVal').style.color = data.enabled ? 'var(--green)' : 'var(--text-dim)';
+    $('#statusVal').style.color = data.enabled ? 'var(--wait)' : 'var(--muted)';
 
     if (data.enabled) {
       $('#startedAt').textContent = data.activatedAt
@@ -555,7 +443,7 @@
       toast('Connection failed', false);
     } finally {
       $('#saveBtn').disabled = false;
-      $('#saveBtn').textContent = 'Save Configuration';
+      $('#saveBtn').textContent = 'Save';
     }
   }
 
@@ -588,7 +476,7 @@
     } catch (e) {
       toast('Connection failed', false);
     } finally {
-      $('#saveBtn').textContent = 'Save Configuration';
+      $('#saveBtn').textContent = 'Save';
       $('#saveBtn').disabled = false;
     }
   });
@@ -623,6 +511,105 @@
     });
   });
 
+  // ── Incident notes (shown on bytefort.xyz/status and in its feeds) ──
+  let notes = [];
+  const catalog = (window.BF_CATALOG && window.BF_CATALOG.SERVICES) || [];
+  (function buildNoteServices() {
+    const box = $('#noteServices');
+    catalog.forEach((s) => {
+      const lab = document.createElement('label');
+      lab.className = 'chip';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.value = s.key;
+      lab.append(cb, document.createTextNode(s.name));
+      box.appendChild(lab);
+    });
+  })();
+  function toLocalInput(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const pad = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function resetNote() {
+    $('#noteId').value = '';
+    $('#noteTitle').value = '';
+    $('#noteBody').value = '';
+    $('#noteStatus').value = 'investigating';
+    $('#noteStart').value = toLocalInput(new Date().toISOString());
+    $('#noteEnd').value = '';
+    document.querySelectorAll('#noteServices input').forEach((cb) => { cb.checked = false; });
+    $('#noteSave').textContent = 'Post note';
+  }
+  function editNote(n) {
+    $('#noteId').value = n.id;
+    $('#noteTitle').value = n.title;
+    $('#noteBody').value = n.body || '';
+    $('#noteStatus').value = n.status || 'note';
+    $('#noteStart').value = toLocalInput(n.start);
+    $('#noteEnd').value = toLocalInput(n.end);
+    document.querySelectorAll('#noteServices input').forEach((cb) => { cb.checked = (n.services || []).includes(cb.value); });
+    $('#noteSave').textContent = 'Update note';
+    $('#noteTitle').focus();
+  }
+  function renderNotes() {
+    const list = $('#noteList');
+    list.textContent = '';
+    if (!notes.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No notes yet. Automatic outage records appear on /status by themselves.'; list.appendChild(p); return; }
+    notes.slice().sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).forEach((n) => {
+      const row = document.createElement('div');
+      row.className = 'note-row';
+      const t = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = n.title;
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = n.status;
+      const meta = document.createElement('div'); meta.className = 'hint';
+      meta.textContent = new Date(n.start).toLocaleString() + (n.end ? ' → ' + new Date(n.end).toLocaleString() : '') + ((n.services || []).length ? ' · ' + n.services.join(', ') : '');
+      t.append(b, ' ', tag, meta);
+      const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'btn ghost small'; ed.textContent = 'Edit';
+      ed.addEventListener('click', () => editNote(n));
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'btn ghost small'; del.textContent = 'Delete';
+      del.addEventListener('click', async () => {
+        if (!confirm('Delete this note from the status page?')) return;
+        const res = await fetch(API + '/incidents/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BF-Secret': secret }, body: JSON.stringify({ id: n.id }) });
+        if (res.ok) { toast('Note deleted'); loadNotes(); } else toast('Failed to delete', false);
+      });
+      row.append(t, ed, del);
+      list.appendChild(row);
+    });
+  }
+  async function loadNotes() {
+    try {
+      const res = await fetch(API + '/incidents', { cache: 'no-store' });
+      const data = await res.json();
+      notes = Array.isArray(data.notes) ? data.notes : [];
+    } catch (e) { notes = []; }
+    renderNotes();
+  }
+  $('#noteForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!secret) return;
+    const body = {
+      id: $('#noteId').value || undefined,
+      title: $('#noteTitle').value.trim(),
+      body: $('#noteBody').value.trim(),
+      status: $('#noteStatus').value,
+      services: Array.from(document.querySelectorAll('#noteServices input:checked')).map((cb) => cb.value),
+      start: $('#noteStart').value ? new Date($('#noteStart').value).toISOString() : undefined,
+      end: $('#noteEnd').value ? new Date($('#noteEnd').value).toISOString() : null,
+    };
+    if (!body.title) { toast('Give the note a title', false); return; }
+    $('#noteSave').disabled = true;
+    try {
+      const res = await fetch(API + '/incidents/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BF-Secret': secret }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (res.ok) { toast('Note posted to /status'); resetNote(); loadNotes(); }
+      else toast(data.error === 'rate-limited' ? 'Too many requests, wait a moment' : 'Failed to save note', false);
+    } catch (err) { toast('Connection failed', false); }
+    finally { $('#noteSave').disabled = false; }
+  });
+  $('#noteReset').addEventListener('click', resetNote);
+  resetNote();
+
   // ── Init ──────────────────────────────────────────
   const saved = localStorage.getItem(SECRET_KEY);
   if (saved) {
@@ -631,6 +618,5 @@
   }
 })();
 </script>
-
 </body>
 </html>

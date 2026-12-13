@@ -4,8 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex" />
-<meta name="theme-color" content="#f3efe6" />
-<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)"><meta name="color-scheme" content="light dark"><script>try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+
 <title>bytefort · on the workbench</title>
 <!-- Served for EVERY path during full maintenance, so nothing here may load from this site:
      CSS, script and favicon are inline. Fonts come from Google (allowed by the CSP). -->
@@ -18,40 +18,42 @@
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
 [hidden] { display: none !important; }
-body { min-height: 100vh; background: var(--paper); color: var(--ink); font-family: var(--display); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 18px; background-image: radial-gradient(rgba(23,21,15,.09) 1px, transparent 1.4px); background-size: 22px 22px; }
+body { min-height: 100vh; background: var(--paper); color: var(--ink); font-family: var(--display); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 28px 18px; background-image: radial-gradient(var(--dot) 1px, transparent 1.4px); background-size: 22px 22px; }
 .top { font-family: var(--mono); font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.top .mode { margin-left: 4px; }
 .top b { font-family: var(--display); font-size: 1.2rem; text-transform: none; letter-spacing: -.02em; }
 .card { width: 100%; max-width: 560px; background: var(--hi); border: 2px solid var(--ink); border-radius: 22px; box-shadow: 8px 8px 0 var(--orange); padding: 26px 26px 24px; text-align: center; }
 .bot { width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 h1 { font-weight: 800; font-size: 2.3rem; line-height: 1.05; letter-spacing: -.035em; margin: 8px 0 10px; }
-h1 span { background: var(--orange); padding: 0 .12em; border-radius: 4px; }
+h1 span { background: var(--orange); color: #17150f; padding: 0 .12em; border-radius: 4px; }
 .msg { color: var(--soft); font-size: 1.05rem; line-height: 1.5; margin: 0 auto 18px; max-width: 34ch; }
 .from { display: inline-block; font-family: var(--mono); font-size: .8rem; border: 1.5px solid var(--ink); border-radius: 999px; padding: 3px 12px; margin-bottom: 4px; }
 .flip { display: inline-flex; gap: 6px; font-family: var(--mono); font-weight: 600; font-size: 2.2rem; }
-.flip span { background: var(--ink); color: var(--paper); border-radius: 7px; padding: 4px 10px; position: relative; min-width: 1.9em; }
+.flip span { background: var(--k); color: #f3efe6; box-shadow: inset 0 0 0 1px rgba(243,239,230,.12); border-radius: 7px; padding: 4px 10px; position: relative; min-width: 1.9em; }
 .flip span::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(243,239,230,.25); }
 .flip i { font-style: normal; align-self: center; }
 .cap { font-family: var(--mono); font-size: .82rem; color: var(--muted); margin: 10px 0 0; min-height: 1.2em; }
-.over .cap { color: #b4271f; }
-.meter { margin: 20px 0 0; font-family: var(--mono); font-size: .78rem; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; border-top: 1.5px dashed rgba(23,21,15,.25); padding-top: 12px; }
+.over .cap { color: var(--stop); }
+.meter { margin: 20px 0 0; font-family: var(--mono); font-size: .78rem; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; border-top: 1.5px dashed var(--rule); padding-top: 12px; }
 .meter b { color: var(--ink); }
 .hint { font-family: var(--mono); font-size: .74rem; color: var(--muted); margin-top: 16px; }
 /* the drawing */
-.r-frame { fill: var(--ink); }
+.r-frame { fill: var(--frame); }
 .r-unit { fill: var(--hi); }
 .r-out { animation: wiggle 1.6s ease-in-out infinite; }
-.r-led { stroke: var(--ink); stroke-width: 1.5; }
+.r-led { stroke: var(--k); stroke-width: 1.5; }
 .r-led.a { fill: var(--go); animation: blink 1.3s steps(2) infinite; }
 .r-led.b { fill: var(--go); animation: blink 2.1s steps(2) infinite; }
 .r-led.w { fill: var(--wait); animation: blink .7s steps(2) infinite; }
-.r-body { fill: var(--orange); stroke: var(--ink); stroke-width: 3; }
-.r-eye { fill: var(--ink); animation: look 4s infinite; }
-.r-mouth, .r-armln, .r-ant, .r-floor { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
-.r-tip { fill: var(--wait); stroke: var(--ink); stroke-width: 2; animation: blink 1s steps(2) infinite; }
-.r-tool { fill: #8f897b; stroke: var(--ink); stroke-width: 2; }
+.r-body { fill: var(--orange); stroke: var(--k); stroke-width: 3; }
+.r-eye { fill: var(--k); animation: look 4s infinite; }
+.r-mouth { fill: none; stroke: var(--k); stroke-width: 3; stroke-linecap: round; }
+.r-armln, .r-ant, .r-floor { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
+.r-tip { fill: var(--wait); stroke: var(--k); stroke-width: 2; animation: blink 1s steps(2) infinite; }
+.r-tool { fill: #8f897b; stroke: var(--k); stroke-width: 2; }
 .robot { animation: bob 1.2s ease-in-out infinite; transform-origin: 162px 118px; }
 .arm { animation: hammer .45s ease-in-out infinite alternate; transform-origin: 146px 96px; }
-.sweat { fill: #7cc3ff; stroke: var(--ink); stroke-width: 1; opacity: 0; }
+.sweat { fill: #7cc3ff; stroke: var(--k); stroke-width: 1; opacity: 0; }
 .spark { fill: var(--wait); opacity: 0; }
 .over .sweat { animation: drip 1.1s infinite; }
 .over .arm { animation-duration: .22s; }
@@ -66,12 +68,22 @@ h1 span { background: var(--orange); padding: 0 .12em; border-radius: 4px; }
 @keyframes look { 0%, 45%, 100% { transform: translateX(0); } 50%, 95% { transform: translateX(-2px); } }
 @keyframes drip { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
 @keyframes spark { 0% { opacity: 1; transform: scale(.6); } 100% { opacity: 0; transform: scale(1.4); } }
-@media (max-width: 480px) { h1 { font-size: 1.85rem; } .flip { font-size: 1.7rem; } .card { padding: 20px 16px; } .meter { flex-direction: column; } }
+.top i { font-style: normal; }
+@media (max-width: 480px) { .top .lg { display: none; } h1 { font-size: 1.85rem; } .flip { font-size: 1.7rem; } .card { padding: 20px 16px; } .meter { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+
+/* dark mode: system setting, or the saved choice (localStorage bf_theme) */
+:root{--k:#17150f;--dot:rgba(23,21,15,.09);--rule:var(--rule);--frame:#17150f;--shade:#17150f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#191712;--hi:#24211a;--ink:#f1ebdd;--soft:#d4cdbd;--muted:#a59e8c;--go:#4ade80;--wait:#f5c542;--dot:rgba(241,235,221,.07);--rule:rgba(241,235,221,.22);--frame:#3a352b;--shade:#000}}
+:root[data-theme="dark"]{--paper:#191712;--hi:#24211a;--ink:#f1ebdd;--soft:#d4cdbd;--muted:#a59e8c;--go:#4ade80;--wait:#f5c542;--dot:rgba(241,235,221,.07);--rule:rgba(241,235,221,.22);--frame:#3a352b;--shade:#000}
+.mode{display:inline-grid;place-items:center;width:32px;height:32px;border:1.5px solid var(--ink);border-radius:9px;background:var(--hi);color:var(--ink);cursor:pointer;padding:0;box-shadow:2px 2px 0 var(--shade)}
+.mode svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.mode .i-moon{fill:currentColor;stroke:none}.mode .i-sun{display:none}
+:root[data-theme="dark"] .mode .i-moon{display:none}:root[data-theme="dark"] .mode .i-sun{display:inline}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mode .i-moon{display:none}:root:not([data-theme="light"]) .mode .i-sun{display:inline}}
 </style>
 </head>
 <body>
-<div class="top"><b>bytefort</b> · status: on the workbench</div>
+<div class="top"><b>bytefort</b><span>· <i class="lg">status: </i>on the workbench</span><button class="mode" type="button" id="themeToggle" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button></div>
 <main class="card" id="card">
   <svg class="bot" id="bot" viewBox="0 0 220 150" role="img" aria-label="A robot hammering at a server rack. Tap it to make it work faster.">
     <rect x="20" y="20" width="90" height="120" rx="6" class="r-frame"/>
@@ -164,5 +176,6 @@ h1 span { background: var(--orange); padding: 0 .12em; border-radius: 4px; }
     setInterval(function () { if (!document.hidden) tick(); }, 1000);
   })();
 </script>
+<script>(function(){var b=document.getElementById('themeToggle'),r=document.documentElement;if(!b)return;function dark(){var t=r.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}function lab(){var d=dark();b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title=b.getAttribute('aria-label')}lab();b.onclick=function(){var n=dark()?'light':'dark';r.dataset.theme=n;try{localStorage.setItem('bf_theme',n)}catch(e){}lab()}})()</script>
 </body>
 </html>

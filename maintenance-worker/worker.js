@@ -86,6 +86,106 @@ function subdomainOf(hostname) {
   return host.endsWith('.bytefort.xyz') ? host.slice(0, -'.bytefort.xyz'.length) : host;
 }
 
+
+// ── Incident notes and feeds (bytefort.xyz/status) ─────────
+const NOTES_KEY = 'incidents:notes';
+const MAX_NOTES = 500;
+const NOTE_STATUS = ['investigating', 'identified', 'monitoring', 'resolved', 'scheduled', 'note'];
+const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/catalog.js', '/favicon.svg', '/status/status.js']);
+const HISTORY_URL = 'https://api.bytefort.xyz/history';
+
+async function getNotes(kv) {
+  try {
+    const raw = await kv.get(NOTES_KEY, 'json');
+    if (Array.isArray(raw)) return raw;
+  } catch (e) {}
+  return [];
+}
+
+function isoOrNull(v) {
+  if (!v) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+
+function cleanNote(body) {
+  const title = String(body.title || '').trim().slice(0, 140);
+  if (!title) return null;
+  const now = new Date().toISOString();
+  return {
+    id: /^[a-z0-9-]{4,40}$/.test(String(body.id || '')) ? String(body.id) : 'n-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    title,
+    body: String(body.body || '').slice(0, 4000),
+    status: NOTE_STATUS.includes(body.status) ? body.status : 'note',
+    services: Array.isArray(body.services)
+      ? body.services.map((k) => String(k).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40)).filter(Boolean).slice(0, 40)
+      : [],
+    start: isoOrNull(body.start) || now,
+    end: isoOrNull(body.end),
+    created: now,
+    updated: now,
+  };
+}
+
+// Automatic incidents (status worker) + notes, newest first, for the feeds.
+async function feedItems(kv) {
+  const items = [];
+  try {
+    const res = await fetch(HISTORY_URL, { cf: { cacheTtl: 60 } });
+    if (res.ok) {
+      const h = await res.json();
+      for (const i of (h.incidents || [])) {
+        const names = [...new Set((i.services || []).map((e) => e.name))];
+        const kind = i.kind === 'maintenance' ? 'Maintenance' : 'Outage';
+        const lasted = i.end ? Math.round((Date.parse(i.end) - Date.parse(i.start)) / 60000) : null;
+        items.push({
+          id: 'auto-' + i.id, title: kind + ': ' + names.join(', ') + (i.end ? '' : ' (ongoing)'),
+          text: kind + ' of ' + names.join(', ') + ', detected by the internet probes. ' +
+            (i.end ? 'Lasted ' + lasted + ' min, until ' + i.end + '.' : 'Still ongoing.'),
+          start: i.start, updated: i.end || i.start,
+        });
+      }
+    }
+  } catch (e) {}
+  for (const n of await getNotes(kv)) {
+    items.push({
+      id: n.id, title: n.title + ' [' + n.status + ']',
+      text: n.body + (n.services.length ? '\nAffects: ' + n.services.join(', ') : ''),
+      start: n.start, updated: n.updated || n.start,
+    });
+  }
+  return items.sort((a, b) => Date.parse(b.start) - Date.parse(a.start)).slice(0, 100);
+}
+
+function jsonFeed(items) {
+  return {
+    version: 'https://jsonfeed.org/version/1.1',
+    title: 'bytefort status',
+    home_page_url: 'https://bytefort.xyz/status',
+    feed_url: 'https://bytefort.xyz/status/feed.json',
+    items: items.map((i) => ({
+      id: i.id, url: 'https://bytefort.xyz/status#' + i.id, title: i.title,
+      content_text: i.text, date_published: i.start, date_modified: i.updated,
+    })),
+  };
+}
+
+function xmlEsc(t) {
+  return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+}
+
+function atomFeed(items) {
+  const updated = items.length ? items.map((i) => i.updated).sort().pop() : new Date().toISOString();
+  return '<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">' +
+    '<title>bytefort status</title><id>https://bytefort.xyz/status</id>' +
+    '<link href="https://bytefort.xyz/status"/><link rel="self" href="https://bytefort.xyz/status/feed.atom"/>' +
+    '<updated>' + xmlEsc(updated) + '</updated><author><name>bytefort</name></author>' +
+    items.map((i) => '<entry><id>tag:bytefort.xyz,2026:' + xmlEsc(i.id) + '</id><title>' + xmlEsc(i.title) + '</title>' +
+      '<link href="https://bytefort.xyz/status"/><published>' + xmlEsc(i.start) + '</published><updated>' + xmlEsc(i.updated) + '</updated>' +
+      '<content type="text">' + xmlEsc(i.text) + '</content></entry>').join('') +
+    '</feed>\n';
+}
+
 // ── Request handler ─────────────────────────────────────
 async function handleRequest(req, env) {
   const url = new URL(req.url);
@@ -116,7 +216,9 @@ async function handleRequest(req, env) {
     const adminPaths = [
       '/api/bf/maintenance/toggle',
       '/api/bf/maintenance/message',
-      '/api/bf/maintenance/services'
+      '/api/bf/maintenance/services',
+      '/api/bf/incidents/save',
+      '/api/bf/incidents/delete'
     ];
 
     const isAdminRoute = adminPaths.some(p => url.pathname.startsWith(p));
@@ -157,6 +259,25 @@ async function handleRequest(req, env) {
           state.estimatedRestore = new Date(Date.now() + body.durationHours * 3600000).toISOString();
         }
         await putState(kv, state);
+        return json({ success: true });
+      }
+
+      if (url.pathname === '/api/bf/incidents/save') {
+        const notes = await getNotes(kv);
+        const clean = cleanNote(body);
+        if (!clean) return json({ error: 'title-required' }, 400);
+        const i = notes.findIndex((n) => n.id === clean.id);
+        if (i >= 0) { clean.created = notes[i].created; notes[i] = clean; }
+        else { if (notes.length >= MAX_NOTES) return json({ error: 'too-many-notes' }, 400); notes.push(clean); }
+        await kv.put(NOTES_KEY, JSON.stringify(notes));
+        return json({ success: true, note: clean });
+      }
+
+      if (url.pathname === '/api/bf/incidents/delete') {
+        const notes = await getNotes(kv);
+        const left = notes.filter((n) => n.id !== String(body.id || ''));
+        if (left.length === notes.length) return json({ error: 'not-found' }, 404);
+        await kv.put(NOTES_KEY, JSON.stringify(left));
         return json({ success: true });
       }
 
@@ -218,6 +339,33 @@ async function handleRequest(req, env) {
         200,
         { 'Cache-Control': 'no-store' }
       );
+    }
+
+    // ── Status page (bytefort.xyz/status) ──────────────
+    // Incident notes the owner writes in /admin; automatic incidents and daily
+    // history come from the status worker (api.bytefort.xyz/history).
+    if (url.pathname === '/api/bf/incidents' && req.method === 'GET') {
+      return json({ notes: await getNotes(kv) }, 200, { 'Cache-Control': 'public, max-age=30', 'Access-Control-Allow-Origin': '*' });
+    }
+    if (url.pathname === '/status/feed.json' || url.pathname === '/status/feed.atom') {
+      const items = await feedItems(kv);
+      if (url.pathname.endsWith('.json')) {
+        return new Response(JSON.stringify(jsonFeed(items)), { headers: { 'Content-Type': 'application/feed+json; charset=utf-8', 'Cache-Control': 'public, max-age=120', 'Access-Control-Allow-Origin': '*' } });
+      }
+      return new Response(atomFeed(items), { headers: { 'Content-Type': 'application/atom+xml; charset=utf-8', 'Cache-Control': 'public, max-age=120' } });
+    }
+    // The site's inner pages share the homepage's stylesheet and scripts, so these
+    // pass the full-maintenance gate along with the pages that must keep working.
+    if (SHELL_ASSETS.has(url.pathname)) return env.ASSETS.fetch(req);
+    if (url.pathname === '/status' || url.pathname === '/status/') {
+      try {
+        const res = await fetchAsset(env, req, '/status/index.html');
+        if (res.ok) {
+          const modified = new Response(res.body, res);
+          modified.headers.set('Cache-Control', 'no-store');
+          return modified;
+        }
+      } catch (e) {}
     }
 
     if (url.pathname === '/deployments' || url.pathname === '/deployments/') {

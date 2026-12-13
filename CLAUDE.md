@@ -18,28 +18,28 @@ No build step, no bundler, no dependencies beyond Google Fonts. `/api/bf/mainten
 
 | File | Role |
 |------|------|
-| `index.html` | Markup only: top bar with status pill, hero (stats, maintenance notice, schedule line), `#services`, `#platform`, `#hardware`, footer, full-screen maintenance dialog. SEO/Open Graph meta in `<head>`. |
-| `styles.css` | All styling. Design tokens in `:root`. No preprocessor, no animation library. |
-| `script.js` | One IIFE: the service catalogue (`SERVICES`, `CATS`, `PLATFORM`), cards and filter chips, live status (`api.bytefort.xyz/metrics`, every 60 s), uptime (`/uptime`, every 5 min), maintenance (`/api/bf/maintenance/status`, every 30 s) with per-service countdowns, the schedule line and the full-screen notice. Everything is built with DOM methods, never `innerHTML` of remote data. |
-| `deployments/index.html` | The /deployments page (self-contained, see below). |
-| `_headers` | Security headers (CSP, nosniff, frame denial, referrer/permissions policy) for the static assets. |
-| `robots.txt`, `sitemap.xml` | Crawl rules and the one-page sitemap. |
-| `.assetsignore` | Keeps docs, worker source and `.git` out of the published assets. Anything not listed here is public. |
-| `favicon.svg` | Dark rounded square with `bf` in cyan. |
+| `index.html` | Homepage markup: shared header (nav Services/Platform/Hardware/Status/Deployments, theme toggle, status lamp), hero with the live 3D rack (`#heroRack`), `#rack` services, `#guts` platform, `#iron` hardware, footer, full-screen maintenance dialog. |
+| `styles.css` | All styling for every page except the self-contained splash and 404. Tokens in `:root`, dark tokens under `prefers-color-scheme: dark` and `[data-theme="dark"]`. "Polish pass" section at the end: grain, faceplates, LED glow, hero rack, reveals, View Transitions, reduced-motion overrides. |
+| `shell.js` | Shared by every page: theme toggle (localStorage `bf_theme`), header `.scrolled`, scroll reveals (`[data-reveal]`), inertial wheel scroll on fine pointers, and the status lamp on inner pages (`a.lamp`). Everything motion-related is off under reduced motion. |
+| `catalog.js` | `window.BF_CATALOG = {SERVICES, CATS}`: the service catalogue used by the homepage, /status and /admin. |
+| `script.js` | Homepage logic: cards, filter chips, live status (`api.bytefort.xyz/metrics`, 60 s), uptime, maintenance (30 s), hero rack blades + sparkline (round-trip history in localStorage `bf_rtt`), cursor tilt. DOM methods only, never `innerHTML` of remote data. |
+| `status/index.html`, `status/status.js` | bytefort.xyz/status: banner, components grouped like the homepage, per-day (or per-month) uptime bars from `api.bytefort.xyz/history` with tooltips, incident log (auto incidents + admin notes), feeds. Planned maintenance never counts as downtime. |
+| `deployments/index.html` | /deployments, uses the shared shell (see below). |
+| `admin/index.html` | /admin: maintenance controls + "Status notes" editor (incidents shown on /status). |
+| `maintenance/index.html`, `404/index.html` | Self-contained (inline CSS/JS, data-URI favicon), each with its own inline theme script and toggle reading `bf_theme`. |
+| `_headers`, `robots.txt`, `sitemap.xml`, `.assetsignore`, `favicon.svg` | As before: CSP etc., crawl rules, asset exclusions, icon. |
 
-Rebuilt from scratch twice on 2026-12-13. The current design is **"the rack"** (the owner asked for nothing kept from the old dark theme): light paper background `#f3efe6`, ink `#17150f`, safety-orange accent `#ff5b14`, traffic-light status colours, fonts Bricolage Grotesque + IBM Plex Mono, hard offset shadows. Each category is a rack shelf and each service a 1U unit with a blinking LED. The maintenance view (overlay in `index.html`, the splash `maintenance/index.html`, and the Envoy per-service page in homelab-config `guests/101-rsproxy/envoy/bf-maint.py`) is the same cartoon: a robot hammering a slid-out unit, a flip-clock countdown, a sweating robot when it runs over, and tap-the-robot "turbo". `/admin` uses the same palette (CSS variables only). `maintenance-notice.js` was folded into `script.js`.
-
-`maintenance/index.html` is served for **every path** during full maintenance, so it must stay self-contained (inline CSS/JS, data-URI favicon).
+Design is **"the rack"**: paper `#f3efe6` / ink `#17150f` / orange `#ff5b14` in light, `#191712` / `#f1ebdd` in dark, Bricolage Grotesque + IBM Plex Mono, hard offset shadows, faceplates with screws. Motion follows lusion-style ideas (inertial scroll, reveals, cursor-reactive 3D hero, View Transitions) but stays fast and has a reduced-motion fallback. Avoid generic "AI" looks: no gradient blobs, glassmorphism, emoji icons.
 
 ## Services
 
-`SERVICES` at the top of `script.js` is the catalogue: every Envoy vhost of the homelab. `key` is the subdomain and the maintenance key; `access` is `public` (open), `signin` (Authentik gate) or `lan` (Envoy refuses it from the internet; LAN/NetBird only); `probe` is the service's name in the status API, or `null` for LAN-only services, which the public status worker cannot reach. Gated services are probed at one path Authentik leaves open (homelab-config `guests/110-authentik/sso-health-paths.py`), never through the login redirect, which the worker counts as down.
+`SERVICES` in `catalog.js` is the catalogue: every Envoy vhost. `key` is the subdomain and maintenance key; `access` is `public`, `signin` (Authentik gate) or `lan`; `probe` is the name in the status API, or `null` for LAN-only. Gated services are probed at one ungated path (homelab-config `guests/110-authentik/sso-health-paths.py`).
 
-When adding or removing a service: `SERVICES` in `script.js`, `SERVICE_NAMES` in `maintenance/index.html`, the checkbox list in `admin/index.html`, the worker's `TARGETS` on branch `api` (if it is public) plus its health path in homelab-config, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should be redirected during maintenance.
+When adding or removing a service: `catalog.js`, `SERVICE_NAMES` in `maintenance/index.html`, the worker's `TARGETS` on branch `api` (if public) plus its health path in homelab-config, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should redirect during maintenance.
 
-When the status API cannot be reached, the cards keep their last known state and a notice says so. "Public, online now" counts only services the API reports.
+## Status history
 
-Uptime history was restarted on 2026-12-13 (worker snapshot v3): the earlier history counted Authentik-gated services as down and held the figure near 81%.
+The status worker (branch `api`) keeps per-IST-day rollups forever in KV `BYTEFORT_UPTIME` key `history` (`days[YYYY-MM-DD][probe]=[upMs,downMs,maintMs]`), incidents in `incidents`, and serves both at `GET /history`. Older days can be backfilled into key `backfill` (`{source:'checkmk', note, generatedAt, days:{...same shape}}`); probe data wins where both exist and backfilled days are marked on /status. Days with no data are grey.
 
 ## Accessibility
 
@@ -80,3 +80,7 @@ Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes ans
 - `GET /api/bf/deploys/detail` — KV `deploy:detail` (adds PR titles, current/failing step, GitHub links); needs `X-BF-Secret` = admin password. The page reuses `/admin`'s `localStorage` key `bf_admin_ok`, so one login covers both.
 - Both keys are written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it polls GitHub every 20 s while anything runs and writes only on change (+3 min heartbeat). The page flags the feed stale if `active` and older than 6 min.
 - A rebuild of the site only needs to keep the two routes, the two KV keys and the page (or render the same JSON).
+
+## Status page routes (site worker)
+
+Answered before the maintenance gate: `/status` (status/index.html), `GET /api/bf/incidents` (admin notes, KV `incidents:notes` in `BYTEFORT_MAINT`), `/status/feed.atom` and `/status/feed.json` (auto incidents from `api.bytefort.xyz/history` + notes, newest 100), and the shared assets in `SHELL_ASSETS` (`/styles.css`, `/shell.js`, `/catalog.js`, `/favicon.svg`, `/status/status.js`) so /status and /deployments keep working during full maintenance. Admin: `POST /api/bf/incidents/save`, `/api/bf/incidents/delete` (X-BF-Secret).
