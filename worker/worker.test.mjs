@@ -144,16 +144,40 @@ test('legacy and invalid snapshots are unknown until one initialization write', 
   }
 });
 
-test('a v2 record restarts history once (the old gated-probe downtime is dropped)', async (t) => {
+test('an older record (v2, v3) restarts history once', async (t) => {
   const h = harness(t);
   await h.run();
-  const v2 = JSON.parse(h.record);
-  v2.version = 2;
-  const h2 = h;
-  h2.setRecord(JSON.stringify(v2));
-  assert.equal((await h2.uptime()).trackedServices, 0);
-  await h2.run();
-  assert.equal(JSON.parse(h2.record).version, 3);
+  for (const version of [2, 3]) {
+    const old = JSON.parse(h.record);
+    old.version = version;
+    h.setRecord(JSON.stringify(old));
+    assert.equal((await h.uptime()).trackedServices, 0);
+    await h.run();
+    assert.equal(JSON.parse(h.record).version, 4);
+  }
+});
+
+test('planned maintenance is its own state and is left out of uptime', async (t) => {
+  const h = harness(t);
+  const maint = new Set();
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const u = url.split(/[?&]bf_probe=/)[0];
+    if (maint.has(u)) return new Response('<h1>jellyfin is down for maintenance</h1>', { status: 503 });
+    return new Response('', { status: h.offline.has(u) ? 503 : 200 });
+  });
+  const jelly = 'https://jellyfin.bytefort.xyz/health';
+  await h.run();                       // 0h: online
+  h.at(4); maint.add(jelly); await h.run();   // 4h: maintenance
+  h.at(6); maint.delete(jelly); h.offline.add(jelly); await h.run(); // 6h: down
+  h.at(7); h.offline.delete(jelly); await h.run(); // 7h: online again
+  h.at(10);
+  const data = await h.uptime();
+  const j = data.services.find((s) => s.name === 'Jellyfin');
+  assert.equal(j.maintenanceMs, 2 * hour);
+  assert.equal(j.totalUptimeMs, 7 * hour);
+  // 10h observed, 2h maintenance excluded, 1h down: 7 of 8 hours.
+  assert.equal(j.uptimePct, 87.5);
+  assert.equal(JSON.parse(h.record).services.Jellyfin, 'online');
 });
 
 test('a target new to the record starts its own history without resetting the others', async (t) => {
