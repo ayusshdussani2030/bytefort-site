@@ -8,27 +8,28 @@
   <meta name="description" content="bytefort maintenance admin panel" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
+    .login-box, .status-card { border: 2px solid #17150f !important; box-shadow: 5px 5px 0 #17150f; }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --cyan: #67e8f9;
-      --green: #4ade80;
-      --amber: #fcd34d;
-      --danger: #f87171;
-      --bg: #05070b;
-      --bg-1: #070a10;
-      --bg-2: #0c101a;
-      --bg-3: #111725;
-      --text: #e2e8f0;
-      --text-mid: #94a3b8;
-      --text-dim: #64748b;
-      --font: 'Space Grotesk', system-ui, sans-serif;
-      --mono: 'JetBrains Mono', 'SF Mono', monospace;
-      --line: rgba(148,176,210,0.07);
-      --line-mid: rgba(148,176,210,0.14);
+      --cyan: #d9480f;
+      --green: #138a45;
+      --amber: #9a6b00;
+      --danger: #c81e36;
+      --bg: #f3efe6;
+      --bg-1: #fffdf8;
+      --bg-2: #fffdf8;
+      --bg-3: #e7e1d3;
+      --text: #17150f;
+      --text-mid: #3d392f;
+      --text-dim: #625d51;
+      --font: 'Bricolage Grotesque', system-ui, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, monospace;
+      --line: rgba(23,21,15,0.14);
+      --line-mid: rgba(23,21,15,0.32);
     }
 
     body {
@@ -63,7 +64,7 @@
     }
     .login-box input:focus { border-color: var(--cyan); }
     .login-box .btn {
-      width: 100%; padding: .75rem; background: var(--cyan); color: #000;
+      width: 100%; padding: .75rem; background: #ff5b14; color: #17150f; border: 2px solid #17150f; box-shadow: 3px 3px 0 #17150f;
       border: none; border-radius: 8px; font-weight: 600; font-size: .85rem;
       cursor: pointer; transition: all .2s;
     }
@@ -155,7 +156,7 @@
       border: none; cursor: pointer; transition: all .2s; font-family: var(--font);
     }
     .btn-save {
-      background: var(--cyan); color: #000;
+      background: #ff5b14; color: #17150f; border: 2px solid #17150f; box-shadow: 3px 3px 0 #17150f;
     }
     .btn-save:hover { opacity: .9; }
     .btn-apply {
@@ -182,7 +183,7 @@
     /* Toast */
     .toast {
       position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(8px);
-      background: rgba(12,16,26,0.95); border: 1px solid var(--line-mid);
+      background: #fffdf8; border: 1px solid var(--line-mid);
       border-radius: 10px; padding: .7rem 1.4rem; font-family: var(--mono);
       font-size: .78rem; opacity: 0; pointer-events: none; z-index: 999;
       transition: all .3s; white-space: nowrap;
@@ -209,7 +210,7 @@
 <!-- Login Screen -->
 <div class="login-screen" id="loginScreen">
   <div class="login-box">
-    <h1>[bf].admin</h1>
+    <h1>bytefort admin</h1>
     <p>Enter your admin password to continue</p>
     <form id="loginForm">
       <input type="password" id="passwordInput" placeholder="Password" autocomplete="off" />
@@ -223,7 +224,7 @@
 <div class="dash" id="dash">
   <div class="max-w">
     <div class="dash-header">
-      <h1>[bf].<span>admin</span></h1>
+      <h1>bytefort <span>admin</span></h1>
       <button class="btn-logout" id="logoutBtn">Logout</button>
     </div>
 

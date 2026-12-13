@@ -3,122 +3,131 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>bytefort.xyz · a homelab, live</title>
-  <meta name="description" content="Every service in the bytefort homelab with live status: media, home automation, security, monitoring and automation, self-hosted on bare metal." />
+  <title>bytefort · the rack, live</title>
+  <meta name="description" content="Every service in the bytefort homelab, drawn as the rack it runs in, with live status: media, home automation, security, monitoring and automation, self-hosted on bare metal." />
   <link rel="canonical" href="https://bytefort.xyz/" />
-  <meta name="theme-color" content="#06080c" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#f3efe6" />
+  <meta name="color-scheme" content="light" />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bytefort.xyz" />
-  <meta property="og:title" content="bytefort.xyz · a homelab, live" />
+  <meta property="og:title" content="bytefort · the rack, live" />
   <meta property="og:description" content="Every service in the bytefort homelab with live status, self-hosted on bare metal." />
   <meta property="og:url" content="https://bytefort.xyz/" />
   <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://api.bytefort.xyz" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="stylesheet" href="/styles.css" />
   <script src="/script.js" defer></script>
 </head>
 <body>
 
-<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip" href="#main">Skip to content</a>
 
-<header class="topbar">
-  <div class="wrap topbar-inner">
-    <a href="#top" class="brand" aria-label="bytefort.xyz, back to top"><span class="brand-mark">bf</span><span class="brand-name">bytefort<span class="dim">.xyz</span></span></a>
-    <nav class="nav" aria-label="Primary">
-      <a href="#services">Services</a>
-      <a href="#platform">Platform</a>
-      <a href="#hardware">Hardware</a>
+<header class="bar">
+  <div class="shell bar-in">
+    <a class="logo" href="#top" aria-label="bytefort, back to top">
+      <span class="logo-box" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="logo-word">bytefort</span>
+    </a>
+    <nav class="links" aria-label="Primary">
+      <a href="#rack">Rack</a>
+      <a href="#guts">Guts</a>
+      <a href="#iron">Iron</a>
       <a href="/deployments">Deployments</a>
     </nav>
-    <div class="pill" id="statusPill" role="status" aria-live="polite"><span class="dot" id="statusDot"></span><span id="statusText">Checking</span></div>
+    <div class="lamp" id="lamp" role="status" aria-live="polite"><span class="led" id="lampLed"></span><span id="lampText">warming up</span></div>
   </div>
 </header>
 
 <main id="main">
 
-<section class="hero" id="top">
-  <div class="wrap">
-    <p class="eyebrow mono">self-hosted · bare metal · home</p>
-    <h1>A homelab, <span class="grad">live</span>.</h1>
-    <p class="lede">Everything here runs on servers in a rack at home: media, home automation, security, monitoring and automation. Status is checked live from the internet.</p>
-
-    <dl class="stats">
-      <div class="stat"><dt>Services</dt><dd class="mono" id="statServices">—</dd></div>
-      <div class="stat"><dt>Public, online now</dt><dd class="mono" id="statOnline">—</dd></div>
-      <div class="stat"><dt id="statUptimeLabel">Uptime</dt><dd class="mono" id="statUptime">—</dd></div>
-    </dl>
-
-    <div class="notices">
-      <div class="notice notice-maint" id="maintNotice" role="status" aria-live="polite" hidden></div>
-      <p class="notice notice-sched" id="maintSchedule" hidden></p>
-      <p class="notice notice-api" id="apiNotice" hidden>The status service can't be reached right now, so the cards show their last known state.</p>
+<section class="intro" id="top">
+  <div class="shell intro-grid">
+    <div>
+      <p class="kicker">a homelab in a rack · at home · on all the time</p>
+      <h1>Everything I run,<br><span class="hl">blinking live.</span></h1>
+      <p class="blurb">Media, home automation, security, monitoring and automation, on three Dell servers in a rack at home. Every light below is checked from the internet, right now.</p>
     </div>
+    <div class="board" aria-label="Live summary">
+      <div class="tile"><span class="tile-k">services</span><span class="tile-v" id="statServices">—</span></div>
+      <div class="tile tile-go"><span class="tile-k">public &amp; up</span><span class="tile-v" id="statOnline">—</span></div>
+      <div class="tile tile-wide"><span class="tile-k" id="statUptimeLabel">uptime</span><span class="tile-v" id="statUptime">—</span></div>
+    </div>
+  </div>
+  <div class="shell">
+    <div class="strip" id="maintNotice" role="status" aria-live="polite" hidden></div>
+    <p class="strip strip-sched" id="maintSchedule" hidden></p>
+    <p class="strip strip-api" id="apiNotice" hidden>Can't reach the status service right now. The lights show their last known state.</p>
   </div>
 </section>
 
-<section class="section" id="services" aria-labelledby="servicesTitle">
-  <div class="wrap">
-    <div class="section-head">
-      <h2 id="servicesTitle">Services</h2>
-      <p class="sub">Public ones are checked every minute. <span class="legend"><span class="tag tag-public">Public</span> open to anyone · <span class="tag tag-signin">Sign-in</span> behind single sign-on · <span class="tag tag-lan">LAN / VPN</span> only reachable at home or over NetBird</span></p>
+<section class="sect" id="rack" aria-labelledby="rackTitle">
+  <div class="shell">
+    <div class="sect-head">
+      <h2 id="rackTitle">The rack</h2>
+      <div class="key" aria-label="Legend">
+        <span><b class="badge b-public">open</b> anyone</span>
+        <span><b class="badge b-signin">sso</b> sign in first</span>
+        <span><b class="badge b-lan">home</b> LAN or NetBird only</span>
+      </div>
     </div>
-    <div class="filters" role="group" aria-label="Filter services" id="filters"></div>
-    <div id="serviceGroups"></div>
+    <div class="tabs" role="group" aria-label="Show shelf" id="filters"></div>
+    <div id="shelves"></div>
   </div>
 </section>
 
-<section class="section" id="platform" aria-labelledby="platformTitle">
-  <div class="wrap">
-    <div class="section-head">
-      <h2 id="platformTitle">Platform</h2>
-      <p class="sub">What the services run on. None of it is reachable from the internet.</p>
-    </div>
-    <div class="grid grid-platform" id="platformGrid"></div>
+<section class="sect sect-dark" id="guts" aria-labelledby="gutsTitle">
+  <div class="shell">
+    <div class="sect-head"><h2 id="gutsTitle">The guts</h2><p class="note">What the services stand on. None of it faces the internet.</p></div>
+    <ol class="guts" id="platformGrid"></ol>
   </div>
 </section>
 
-<section class="section" id="hardware" aria-labelledby="hardwareTitle">
-  <div class="wrap">
-    <div class="section-head">
-      <h2 id="hardwareTitle">Hardware</h2>
-      <p class="sub">Real numbers, read from the machines.</p>
-    </div>
-    <div class="grid grid-hw">
-      <div class="hw"><span class="hw-k">Compute</span><span class="hw-v mono">2× Dell PowerEdge R720</span><span class="hw-d">Proxmox VE cluster, guests move between them live</span></div>
-      <div class="hw"><span class="hw-k">CPU</span><span class="hw-v mono">4× Xeon E5-2650</span><span class="hw-d">32 cores / 64 threads across both hosts</span></div>
-      <div class="hw"><span class="hw-k">Memory</span><span class="hw-v mono">384 GB DDR3 ECC</span><span class="hw-d">Error-correcting server RAM</span></div>
-      <div class="hw"><span class="hw-k">Storage</span><span class="hw-v mono">TrueNAS + PERC RAID</span><span class="hw-d">Third R720 for shared ZFS storage and the cluster's quorum vote</span></div>
-      <div class="hw"><span class="hw-k">Network</span><span class="hw-v mono">10G core · dual WAN</span><span class="hw-d">Dell 10G switch with a standby 1G path, automatic ISP failover</span></div>
-      <div class="hw"><span class="hw-k">Power</span><span class="hw-v mono">~430 W</span><span class="hw-d">Both hypervisors, measured by their iDRACs, 24/7</span></div>
+<section class="sect" id="iron" aria-labelledby="ironTitle">
+  <div class="shell">
+    <div class="sect-head"><h2 id="ironTitle">The iron</h2><p class="note">Real numbers, read off the machines.</p></div>
+    <div class="iron">
+      <div class="spec"><span class="spec-n">2×</span><span class="spec-t">Dell PowerEdge R720</span><span class="spec-d">Proxmox VE cluster. Guests hop between them live.</span></div>
+      <div class="spec"><span class="spec-n">64</span><span class="spec-t">threads · 4× Xeon E5-2650</span><span class="spec-d">32 cores across both hosts.</span></div>
+      <div class="spec"><span class="spec-n">384<small>GB</small></span><span class="spec-t">DDR3 ECC</span><span class="spec-d">Error-correcting server memory.</span></div>
+      <div class="spec"><span class="spec-n">ZFS</span><span class="spec-t">TrueNAS + PERC RAID</span><span class="spec-d">A third R720 holds the disks and the cluster's tie-break vote.</span></div>
+      <div class="spec"><span class="spec-n">10G</span><span class="spec-t">core · two ISPs</span><span class="spec-d">Standby 1G path. A dead ISP fails over on its own.</span></div>
+      <div class="spec"><span class="spec-n">~430<small>W</small></span><span class="spec-t">at the wall</span><span class="spec-d">Both hypervisors, from their iDRACs, 24/7.</span></div>
     </div>
   </div>
 </section>
 
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-inner">
-    <span class="mono dim">bytefort.xyz · self-hosted, always on</span>
-    <nav class="footer-nav" aria-label="Footer">
-      <a href="/deployments">Deployments</a>
-      <a href="https://api.bytefort.xyz/metrics" rel="noopener">Status API</a>
-    </nav>
-    <span class="mono dim" id="checkedAt"></span>
+<footer class="foot">
+  <div class="shell foot-in">
+    <span class="foot-word">bytefort<span>.xyz</span></span>
+    <nav aria-label="Footer"><a href="/deployments">Deployments</a><a href="https://api.bytefort.xyz/metrics" rel="noopener">Status API</a></nav>
+    <span class="foot-meta" id="checkedAt"></span>
   </div>
 </footer>
 
-<div class="overlay" id="maintOverlay" role="dialog" aria-modal="true" aria-labelledby="maintTitle" aria-describedby="maintMsg" hidden>
-  <div class="modal">
+<div class="fix" id="maintOverlay" role="dialog" aria-modal="true" aria-labelledby="maintTitle" aria-describedby="maintMsg" hidden>
+  <div class="fix-card">
+    <svg class="bot" id="maintBot" viewBox="0 0 220 150" aria-hidden="true">
+      <rect x="20" y="20" width="90" height="120" rx="6" class="r-frame"/>
+      <rect x="30" y="32" width="70" height="16" rx="3" class="r-unit"/><circle cx="40" cy="40" r="3" class="r-led a"/>
+      <rect x="44" y="56" width="70" height="16" rx="3" class="r-unit r-out"/><circle cx="54" cy="64" r="3" class="r-led w"/>
+      <rect x="30" y="80" width="70" height="16" rx="3" class="r-unit"/><circle cx="40" cy="88" r="3" class="r-led b"/>
+      <rect x="30" y="104" width="70" height="16" rx="3" class="r-unit"/><circle cx="40" cy="112" r="3" class="r-led a"/>
+      <g class="robot"><rect x="140" y="52" width="44" height="36" rx="9" class="r-body"/><circle cx="153" cy="68" r="4" class="r-eye"/><circle cx="171" cy="68" r="4" class="r-eye"/><path d="M155 79q7 5 14 0" class="r-mouth"/><line x1="162" y1="52" x2="162" y2="40" class="r-ant"/><circle cx="162" cy="37" r="4" class="r-tip"/><rect x="146" y="88" width="32" height="30" rx="6" class="r-body"/><path d="M190 120h-40" class="r-floor"/></g>
+      <g class="arm"><line x1="146" y1="96" x2="122" y2="74" class="r-armln"/><rect x="108" y="64" width="18" height="8" rx="2" class="r-tool" transform="rotate(-35 117 68)"/></g>
+      <g class="sweat"><path d="M190 58q4 6 0 9q-4-3 0-9z"/></g>
+    </svg>
     <h2 id="maintTitle">Under maintenance</h2>
-    <p id="maintMsg">The homelab is under maintenance.</p>
-    <p class="countdown mono" id="maintCountdown"></p>
-    <button class="btn" type="button" id="maintClose">OK</button>
+    <p id="maintMsg">The homelab is getting worked on.</p>
+    <div class="flip mono" id="maintCountdown" aria-live="off"></div>
+    <p class="flip-cap" id="maintCap"></p>
+    <button class="go" type="button" id="maintClose">Got it</button>
   </div>
 </div>
 

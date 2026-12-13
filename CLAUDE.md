@@ -27,7 +27,9 @@ No build step, no bundler, no dependencies beyond Google Fonts. `/api/bf/mainten
 | `.assetsignore` | Keeps docs, worker source and `.git` out of the published assets. Anything not listed here is public. |
 | `favicon.svg` | Dark rounded square with `bf` in cyan. |
 
-Rebuilt from scratch on 2026-12-13 (the old page hid most content behind scroll animations and only listed 8 services). `maintenance-notice.js` was folded into `script.js`.
+Rebuilt from scratch twice on 2026-12-13. The current design is **"the rack"** (the owner asked for nothing kept from the old dark theme): light paper background `#f3efe6`, ink `#17150f`, safety-orange accent `#ff5b14`, traffic-light status colours, fonts Bricolage Grotesque + IBM Plex Mono, hard offset shadows. Each category is a rack shelf and each service a 1U unit with a blinking LED. The maintenance view (overlay in `index.html`, the splash `maintenance/index.html`, and the Envoy per-service page in homelab-config `guests/101-rsproxy/envoy/bf-maint.py`) is the same cartoon: a robot hammering a slid-out unit, a flip-clock countdown, a sweating robot when it runs over, and tap-the-robot "turbo". `/admin` uses the same palette (CSS variables only). `maintenance-notice.js` was folded into `script.js`.
+
+`maintenance/index.html` is served for **every path** during full maintenance, so it must stay self-contained (inline CSS/JS, data-URI favicon).
 
 ## Services
 

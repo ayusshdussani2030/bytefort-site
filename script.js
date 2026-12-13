@@ -1,4 +1,4 @@
-/* bytefort.xyz, rebuilt 2026-12-13.
+/* bytefort.xyz, "the rack" (second rebuild, 2026-12-13).
    One file: the service catalogue, live status (api.bytefort.xyz/metrics),
    uptime (api.bytefort.xyz/uptime) and maintenance (/api/bf/maintenance/status).
    Everything is built with DOM methods (no innerHTML of remote data). */
@@ -62,7 +62,7 @@
     ['Off-site watchdog', 'A tiny AWS function notices if home goes dark and starts the failover.']
   ];
 
-  var ACCESS_LABEL = { public: 'Public', signin: 'Sign-in', lan: 'LAN / VPN' };
+  var BADGE = { public: ['b-public', 'open'], signin: ['b-signin', 'sso'], lan: ['b-lan', 'home'] };
   var METRICS_URL = 'https://api.bytefort.xyz/metrics';
   var UPTIME_URL = 'https://api.bytefort.xyz/uptime';
   var MAINT_URL = '/api/bf/maintenance/status';
@@ -75,6 +75,7 @@
     return e;
   }
   function setText(node, text) { if (node && node.textContent !== text) node.textContent = text; }
+  function setClass(node, cls) { if (node && node.className !== cls) node.className = cls; }
   function pad(n) { return String(n).padStart(2, '0'); }
   function ist(d, opts) { return d.toLocaleString('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, opts)); }
   function istTime(d) { return ist(d, { hour: '2-digit', minute: '2-digit', hour12: false }); }
@@ -86,99 +87,103 @@
     if (m) return m + 'm ' + pad(s) + 's';
     return s + 's';
   }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function byKey(key) { for (var i = 0; i < SERVICES.length; i++) if (SERVICES[i].key === key) return SERVICES[i]; return null; }
   function nameOf(key) { var s = byKey(key); return s ? s.name : key; }
+  function pctText(p) { return p >= 99.995 ? '100' : p.toFixed(p >= 99 ? 2 : 1); }
 
   var state = {
-    metrics: {},          // probe name -> 'online' | 'offline'
+    metrics: {},          // probe name -> 'online' | 'offline' | 'maintenance'
     metricsOk: null,      // null = not yet, true/false = last fetch
     uptime: {},           // probe name -> pct
     maint: null,          // last /maintenance/status
     filter: 'all'
   };
-  var cards = {};         // key -> { root, stateEl, dotEl, labelEl, noteEl, upEl }
+  var units = {};         // key -> { root, led, state, sub, note }
 
-  // ── Render the catalogue once ──────────────────────────────
-  function renderCatalogue() {
+  // ── Build the rack once ────────────────────────────────────
+  function renderRack() {
     setText($('statServices'), String(SERVICES.length));
 
-    var filters = $('filters');
-    var chips = [{ id: 'all', label: 'All', n: SERVICES.length }].concat(CATS.map(function (c) {
+    var tabs = $('filters');
+    [{ id: 'all', label: 'Whole rack', n: SERVICES.length }].concat(CATS.map(function (c) {
       return { id: c.id, label: c.label, n: SERVICES.filter(function (s) { return s.cat === c.id; }).length };
-    }));
-    chips.forEach(function (c) {
-      var b = el('button', 'chip', c.label);
+    })).forEach(function (c) {
+      var b = el('button', 'tab', c.label);
       b.type = 'button';
       b.dataset.filter = c.id;
       b.setAttribute('aria-pressed', c.id === 'all' ? 'true' : 'false');
-      b.appendChild(el('span', 'n', String(c.n)));
+      b.appendChild(el('sup', null, String(c.n)));
       b.addEventListener('click', function () { setFilter(c.id); });
-      filters.appendChild(b);
+      tabs.appendChild(b);
     });
 
-    var groups = $('serviceGroups');
+    var shelves = $('shelves');
     CATS.forEach(function (c) {
-      var g = el('div', 'group');
-      g.dataset.cat = c.id;
-      g.appendChild(el('h3', null, c.label));
-      var grid = el('div', 'grid');
-      SERVICES.filter(function (s) { return s.cat === c.id; }).forEach(function (s) {
-        grid.appendChild(renderCard(s));
-      });
-      g.appendChild(grid);
-      groups.appendChild(g);
+      var list = SERVICES.filter(function (s) { return s.cat === c.id; });
+      var shelf = el('div', 'shelf');
+      shelf.dataset.cat = c.id;
+      var head = el('div', 'shelf-head');
+      head.appendChild(el('b', null, c.label));
+      head.appendChild(el('span', null, list.length + 'U'));
+      shelf.appendChild(head);
+      var box = el('div', 'units');
+      list.forEach(function (s) { box.appendChild(renderUnit(s)); });
+      shelf.appendChild(box);
+      shelves.appendChild(shelf);
     });
 
-    var pg = $('platformGrid');
+    var guts = $('platformGrid');
     PLATFORM.forEach(function (p) {
-      var d = el('div', 'plat');
-      d.appendChild(el('h3', null, p[0]));
-      d.appendChild(el('p', null, p[1]));
-      pg.appendChild(d);
+      var li = el('li');
+      li.appendChild(el('h3', null, p[0]));
+      li.appendChild(el('p', null, p[1]));
+      guts.appendChild(li);
     });
   }
 
-  function renderCard(s) {
+  function renderUnit(s) {
     var host = s.key + '.bytefort.xyz';
-    var root = el('a', 'card');
-    root.href = 'https://' + host + '/';
-    root.rel = 'noopener';
-    root.dataset.key = s.key;
-    if (s.access === 'lan') root.title = 'Only reachable at home or over NetBird';
+    var a = el('a', 'unit');
+    a.href = 'https://' + host + '/';
+    a.rel = 'noopener';
+    a.dataset.key = s.key;
+    if (s.access === 'lan') a.title = 'Only reachable at home or over NetBird';
 
-    var top = el('div', 'card-top');
-    top.appendChild(el('span', 'card-name', s.name));
-    var st = el('span', 'card-state');
-    var dot = el('span', 'dot');
-    var lbl = el('span', null, s.probe ? 'checking' : 'lan only');
-    st.appendChild(dot); st.appendChild(lbl);
-    top.appendChild(st);
-    root.appendChild(top);
+    var led = el('span', s.probe ? 'led' : 'led home');
+    led.setAttribute('aria-hidden', 'true');
+    a.appendChild(led);
 
-    root.appendChild(el('p', 'card-desc', s.desc));
-    var note = el('span', 'card-note');
+    var id = el('div', 'u-id');
+    id.appendChild(el('span', 'u-name', s.name));
+    var badgeWrap = el('span', 'u-badge');
+    badgeWrap.appendChild(el('b', 'badge ' + BADGE[s.access][0], BADGE[s.access][1]));
+    id.appendChild(badgeWrap);
+    id.appendChild(el('span', 'u-host', host));
+    var note = el('span', 'u-note');
     note.hidden = true;
-    root.appendChild(note);
+    id.appendChild(note);
+    a.appendChild(id);
 
-    var foot = el('div', 'card-foot');
-    foot.appendChild(el('span', 'card-host', host));
-    var up = el('span', 'card-up');
-    up.hidden = true;
-    foot.appendChild(up);
-    foot.appendChild(el('span', 'tag tag-' + s.access, ACCESS_LABEL[s.access]));
-    root.appendChild(foot);
+    a.appendChild(el('p', 'u-desc', s.desc));
 
-    cards[s.key] = { root: root, dot: dot, label: lbl, state: st, note: note, up: up };
-    if (!s.probe) dot.classList.add('lan');
-    return root;
+    var st = el('span', s.probe ? 'u-state' : 'u-state home');
+    var word = el('span', null, s.probe ? 'checking' : 'home only');
+    var sub = el('small');
+    st.appendChild(word);
+    st.appendChild(sub);
+    a.appendChild(st);
+
+    units[s.key] = { root: a, led: led, state: st, word: word, sub: sub, note: note };
+    return a;
   }
 
   function setFilter(id) {
     state.filter = id;
-    document.querySelectorAll('.chip').forEach(function (b) {
+    document.querySelectorAll('.tab').forEach(function (b) {
       b.setAttribute('aria-pressed', b.dataset.filter === id ? 'true' : 'false');
     });
-    document.querySelectorAll('.group').forEach(function (g) {
+    document.querySelectorAll('.shelf').forEach(function (g) {
       g.hidden = id !== 'all' && g.dataset.cat !== id;
     });
   }
@@ -204,75 +209,62 @@
   // site's maintenance record does not list that service (or has already expired it).
   function withProbeMaintenance(out) {
     SERVICES.forEach(function (s) {
-      if (s.probe && state.metrics[s.probe] === 'maintenance' && !Object.prototype.hasOwnProperty.call(out, s.key)) out[s.key] = NaN;
+      if (s.probe && state.metrics[s.probe] === 'maintenance' && !has(out, s.key)) out[s.key] = NaN;
     });
     return out;
   }
 
-  function untilText(t) {
+  function untilShort(t) {
     if (isNaN(t)) return 'back soon';
     var left = t - Date.now();
-    if (left > 0) return 'back in ' + fmtLeft(left) + ' (about ' + istTime(new Date(t)) + ' IST)';
-    return 'running a little over, back any minute';
+    return left > 0 ? 'back in ' + fmtLeft(left) + ' · ~' + istTime(new Date(t)) + ' IST' : 'running a little over';
   }
 
   // ── Paint everything from state ────────────────────────────
   function paint() {
     var maint = maintenanceMap();
-    var probed = 0, known = 0, online = 0, offline = 0, inMaint = 0;
+    var known = 0, online = 0, offline = 0, inMaint = 0;
 
     SERVICES.forEach(function (s) {
-      var c = cards[s.key];
-      var cls, label;
-      if (Object.prototype.hasOwnProperty.call(maint, s.key)) {
-        cls = 'maintenance'; label = 'maintenance'; inMaint++;
-      } else if (s.probe) {
-        var v = state.metrics[s.probe];
-        if (v === 'online') { cls = 'online'; label = 'online'; }
-        else if (v === 'offline') { cls = 'offline'; label = 'offline'; }
-        else { cls = ''; label = 'checking'; }
-      } else {
-        cls = 'lan'; label = 'lan only';
-      }
+      var u = units[s.key];
+      var kind, word;
+      var v = s.probe ? state.metrics[s.probe] : null;
+      if (has(maint, s.key)) { kind = 'wait'; word = 'maintenance'; inMaint++; }
+      else if (s.probe) {
+        if (v === 'online') { kind = 'on'; word = 'online'; }
+        else if (v === 'offline') { kind = 'down'; word = 'down'; }
+        else { kind = ''; word = 'checking'; }
+      } else { kind = 'home'; word = 'home only'; }
       if (s.probe) {
-        probed++;
-        if (state.metrics[s.probe] === 'online' && cls !== 'maintenance') online++;
-        if (state.metrics[s.probe]) known++;
-        if (cls === 'offline') offline++;
+        if (v) known++;
+        if (v === 'online' && kind !== 'wait') online++;
+        if (kind === 'down') offline++;
       }
-      c.dot.className = 'dot' + (cls ? ' ' + cls : '');
-      c.state.className = 'card-state' + (cls ? ' ' + cls : '');
-      setText(c.label, label);
-      c.root.classList.toggle('is-offline', cls === 'offline');
-      c.root.classList.toggle('is-maintenance', cls === 'maintenance');
-      if (cls === 'maintenance') {
-        c.note.hidden = false;
-        setText(c.note, untilText(maint[s.key]));
-      } else {
-        c.note.hidden = true;
-      }
+      setClass(u.led, 'led' + (kind ? ' ' + kind : ''));
+      setClass(u.state, 'u-state' + (kind ? ' ' + kind : ''));
+      setText(u.word, word);
+      u.root.classList.toggle('is-on', kind === 'on');
+      u.root.classList.toggle('is-down', kind === 'down');
+      u.root.classList.toggle('is-wait', kind === 'wait');
+      if (kind === 'wait') { u.note.hidden = false; setText(u.note, untilShort(maint[s.key])); }
+      else u.note.hidden = true;
       var pct = s.probe ? state.uptime[s.probe] : null;
-      if (typeof pct === 'number') {
-        c.up.hidden = false;
-        setText(c.up, (pct >= 99.995 ? '100' : pct.toFixed(pct >= 99 ? 2 : 1)) + '% up');
-      } else {
-        c.up.hidden = true;
-      }
+      setText(u.sub, typeof pct === 'number' ? pctText(pct) + '% up' : (s.probe ? '' : 'LAN / NetBird'));
     });
 
     // Only services the status API reports count; a probe not reported yet is not "down".
-    setText($('statOnline'), known ? online + ' / ' + known : '—');
+    setText($('statOnline'), known ? online + '/' + known : '—');
 
-    var pill = $('statusPill');
-    var text, cls2;
-    var fullMaint = state.maint && state.maint.enabled && state.maint.targetServices !== 'partial';
-    if (fullMaint || (state.maint && state.maint.enabled && state.maint.scheduled)) { text = 'MAINTENANCE'; cls2 = 'warn'; }
-    else if (state.metricsOk === null && !Object.keys(state.metrics).length) { text = 'CHECKING'; cls2 = ''; }
-    else if (offline > 0) { text = offline + ' DOWN'; cls2 = 'bad'; }
-    else if (inMaint > 0) { text = 'OPERATIONAL · ' + inMaint + ' IN MAINTENANCE'; cls2 = 'warn'; }
-    else { text = 'ALL SYSTEMS OPERATIONAL'; cls2 = 'ok'; }
-    pill.className = 'pill' + (cls2 ? ' ' + cls2 : '');
-    setText($('statusText'), window.innerWidth < 480 ? text.replace('ALL SYSTEMS ', '').replace('OPERATIONAL · ', '') : text);
+    var m = state.maint, text, kind2;
+    var fullMaint = m && m.enabled && m.targetServices !== 'partial';
+    var narrow = window.innerWidth < 520;
+    if (fullMaint || (m && m.enabled && m.scheduled)) { text = 'maintenance'; kind2 = 'wait'; }
+    else if (state.metricsOk === null && !Object.keys(state.metrics).length) { text = 'warming up'; kind2 = ''; }
+    else if (offline > 0) { text = offline + ' down'; kind2 = 'down'; }
+    else if (inMaint > 0) { text = narrow ? inMaint + ' in maint.' : 'all good · ' + inMaint + ' in maintenance'; kind2 = 'wait'; }
+    else { text = narrow ? 'all good' : 'all lights green'; kind2 = 'on'; }
+    setClass($('lampLed'), 'led' + (kind2 ? ' ' + kind2 : ''));
+    setText($('lampText'), text);
 
     paintMaintNotice(maint);
     paintSchedule();
@@ -285,26 +277,29 @@
     var m = state.maint;
     if (m && m.enabled && m.targetServices !== 'partial') {
       box.textContent = '';
-      box.appendChild(el('p', 'nm-title', 'The whole homelab is under maintenance'));
-      var p = el('p', null, (m.message ? m.message + ' ' : '') + untilText(m.estimatedRestore ? Date.parse(m.estimatedRestore) : NaN) + '.');
-      p.style.margin = '0';
-      box.appendChild(p);
+      box.appendChild(el('p', 'st', 'The whole rack is getting worked on'));
+      var ul = el('ul'), li = el('li');
+      li.appendChild(el('b', null, m.message || 'The whole homelab'));
+      li.appendChild(el('span', 't', untilShort(m.estimatedRestore ? Date.parse(m.estimatedRestore) : NaN)));
+      ul.appendChild(li);
+      box.appendChild(ul);
       box.hidden = false;
       return;
     }
     if (!keys.length) { box.hidden = true; return; }
     box.textContent = '';
-    box.appendChild(el('p', 'nm-title', keys.length === 1 ? 'Under maintenance' : keys.length + ' services under maintenance'));
-    var ul = el('ul');
-    keys.sort(function (a, b) { return (maint[a] || 0) - (maint[b] || 0); }).forEach(function (k) {
-      var li = el('li');
-      li.appendChild(el('b', null, nameOf(k)));
-      var t = maint[k];
-      var left = isNaN(t) ? 'back soon' : (t > Date.now() ? 'back in ' + fmtLeft(t - Date.now()) + ' · ~' + istTime(new Date(t)) + ' IST' : 'running a little over');
-      li.appendChild(el('span', 'left', left));
-      ul.appendChild(li);
+    box.appendChild(el('p', 'st', keys.length === 1 ? 'On the workbench' : keys.length + ' units on the workbench'));
+    var list = el('ul');
+    keys.sort(function (a, b) {
+      var x = maint[a], y = maint[b];
+      return (isNaN(x) ? Infinity : x) - (isNaN(y) ? Infinity : y);
+    }).forEach(function (k) {
+      var li2 = el('li');
+      li2.appendChild(el('b', null, nameOf(k)));
+      li2.appendChild(el('span', 't', untilShort(maint[k])));
+      list.appendChild(li2);
     });
-    box.appendChild(ul);
+    box.appendChild(list);
     box.hidden = false;
   }
 
@@ -318,26 +313,30 @@
     var now = Date.now(), label, text;
     var live = !!(m.enabled && m.scheduled);
     if (live || (now >= start.getTime() && now < end.getTime())) {
-      label = 'Scheduled maintenance now';
-      text = ' until about ' + istTime(end) + ' IST. Services restart one at a time, a few minutes each.';
+      label = 'scheduled maintenance now';
+      text = 'until about ' + istTime(end) + ' IST. Units restart one at a time, a few minutes each.';
     } else {
-      label = 'Next scheduled maintenance';
-      text = ': ' + istDay(start) + ', ' + istTime(start) + '–' + istTime(end) + ' IST' + (sch.summary ? ' · ' + sch.summary : '');
+      label = 'next scheduled maintenance';
+      text = istDay(start) + ', ' + istTime(start) + '–' + istTime(end) + ' IST' + (sch.summary ? ' · ' + sch.summary : '');
     }
+    if (p.dataset.v === label + text) return;
+    p.dataset.v = label + text;
     p.textContent = '';
-    p.appendChild(el('span', 'lbl', label));
-    p.appendChild(document.createTextNode(text));
-    p.classList.toggle('live', live);
-    p.classList.toggle('soon', !live && start.getTime() - now < 24 * 3600000);
+    p.appendChild(el('span', 'lb', label));
+    p.appendChild(document.createTextNode(' ' + text));
+    p.classList.toggle('soon', live || start.getTime() - now < 24 * 3600000);
     p.hidden = false;
   }
 
   // ── Full-screen notice: full maintenance, or sent here from a service ──
   var redirectedFrom = new URLSearchParams(location.search).get('service');
   var overlay = $('maintOverlay');
+  var card = overlay.querySelector('.fix-card');
+  var bot = $('maintBot');
   var dismissedFor = null;
   var overlayEnd = NaN;
   var returnFocus = null;
+  var turboTimer = null;
 
   function showOverlay() {
     if (!overlay.hidden) return;
@@ -350,10 +349,15 @@
     overlay.hidden = true;
     if (returnFocus && returnFocus.focus) returnFocus.focus();
   }
-  $('maintClose').addEventListener('click', function () { dismissedFor = state.maint && state.maint.activatedAt; hideOverlay(); });
-  overlay.addEventListener('click', function (e) { if (e.target === overlay) { dismissedFor = state.maint && state.maint.activatedAt; hideOverlay(); } });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !overlay.hidden) { dismissedFor = state.maint && state.maint.activatedAt; hideOverlay(); }
+  function dismiss() { dismissedFor = state.maint && state.maint.activatedAt; hideOverlay(); }
+  $('maintClose').addEventListener('click', dismiss);
+  overlay.addEventListener('click', function (e) { if (e.target === overlay) dismiss(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.hidden) dismiss(); });
+  // Tap the robot: it works faster for a few seconds.
+  bot.addEventListener('click', function () {
+    card.classList.add('turbo');
+    clearTimeout(turboTimer);
+    turboTimer = setTimeout(function () { card.classList.remove('turbo'); }, 3000);
   });
 
   function updateOverlay() {
@@ -361,31 +365,45 @@
     if (!m || !m.enabled) { hideOverlay(); return; }
     var affected = m.affectedServices || [];
     var svcTimes = m.services || {};
-    var fromAffected = redirectedFrom && (m.targetServices !== 'partial' || affected.indexOf(redirectedFrom) !== -1 || svcTimes[redirectedFrom]);
     var full = m.targetServices !== 'partial';
+    var fromAffected = redirectedFrom && (full || affected.indexOf(redirectedFrom) !== -1 || svcTimes[redirectedFrom]);
     if (!full && !fromAffected) { hideOverlay(); return; }
     if (dismissedFor && dismissedFor === m.activatedAt) return;
     var svc = fromAffected ? byKey(redirectedFrom) : null;
-    setText($('maintTitle'), svc ? svc.name + ' is under maintenance' : (m.scheduled ? 'Scheduled maintenance' : 'Under maintenance'));
-    setText($('maintMsg'), m.message || 'The homelab is under maintenance.');
+    setText($('maintTitle'), svc ? svc.name + ' is on the workbench' : (m.scheduled ? 'Scheduled tinkering' : 'The rack is on the workbench'));
+    setText($('maintMsg'), m.message || 'A robot is fixing things. It will all be back shortly.');
     var until = svc && svcTimes[redirectedFrom] ? svcTimes[redirectedFrom] : m.estimatedRestore;
     overlayEnd = until ? Date.parse(until) : NaN;
     paintOverlayCountdown();
     showOverlay();
   }
 
+  var lastFlip = '';
   function paintOverlayCountdown() {
-    var c = $('maintCountdown');
-    if (overlay.hidden || isNaN(overlayEnd)) { setText(c, ''); return; }
+    var c = $('maintCountdown'), cap = $('maintCap');
+    if (overlay.hidden) return;
     var left = overlayEnd - Date.now();
-    if (left <= 0) {
-      c.classList.add('over');
-      setText(c, 'Running a little over · expected ' + istTime(new Date(overlayEnd)) + ' IST');
-      return;
+    var over = !isNaN(overlayEnd) && left <= 0;
+    card.classList.toggle('over', over);
+    var digits;
+    if (isNaN(overlayEnd)) digits = null;
+    else {
+      var t = Math.max(0, left);
+      digits = [Math.floor(t / 3600000), Math.floor((t % 3600000) / 60000), Math.floor((t % 60000) / 1000)].map(pad);
     }
-    c.classList.remove('over');
-    var h = Math.floor(left / 3600000), mi = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
-    setText(c, pad(h) + ':' + pad(mi) + ':' + pad(s) + ' · back about ' + istTime(new Date(overlayEnd)) + ' IST');
+    var key = digits ? digits.join(':') : '';
+    if (key !== lastFlip) {
+      lastFlip = key;
+      c.textContent = '';
+      c.hidden = !digits;
+      if (digits) digits.forEach(function (d, i) {
+        if (i) c.appendChild(el('i', null, ':'));
+        c.appendChild(el('span', null, d));
+      });
+    }
+    setText(cap, isNaN(overlayEnd) ? 'back soon' : over
+      ? 'running a little over (was due ' + istTime(new Date(overlayEnd)) + ' IST) · the robot is sweating'
+      : 'back about ' + istTime(new Date(overlayEnd)) + ' IST');
   }
 
   // ── Fetchers ───────────────────────────────────────────────
@@ -408,7 +426,7 @@
       state.metrics = next;
       state.metricsOk = true;
       $('apiNotice').hidden = true;
-      setText($('checkedAt'), 'checked ' + istTime(new Date(d.timestamp || Date.now())) + ' IST');
+      setText($('checkedAt'), 'lights checked ' + istTime(new Date(d.timestamp || Date.now())) + ' IST');
     }).catch(function () {
       state.metricsOk = false;
       $('apiNotice').hidden = false;
@@ -426,13 +444,12 @@
       });
       state.uptime = map;
       if (n) {
-        var avg = sum / n;
-        setText($('statUptime'), (avg >= 99.995 ? '100' : avg.toFixed(2)) + '%');
+        setText($('statUptime'), pctText(sum / n) + '%');
         var since = d.trackingStartedAt ? new Date(d.trackingStartedAt) : null;
-        setText($('statUptimeLabel'), since && !isNaN(since) ? 'Uptime since ' + ist(since, { day: 'numeric', month: 'short' }) : 'Uptime');
+        setText($('statUptimeLabel'), since && !isNaN(since) ? 'uptime since ' + ist(since, { day: 'numeric', month: 'short' }) : 'uptime');
       } else {
         setText($('statUptime'), '—');
-        setText($('statUptimeLabel'), 'Uptime (tracking just started)');
+        setText($('statUptimeLabel'), 'uptime (just started counting)');
       }
     }).catch(function () {}).then(paint);
   }
@@ -445,7 +462,7 @@
   }
 
   // ── Start ──────────────────────────────────────────────────
-  renderCatalogue();
+  renderRack();
   paint();
   loadMaint();
   loadMetrics();
@@ -454,7 +471,7 @@
   setInterval(function () { if (!document.hidden) loadMetrics(); }, 60000);
   setInterval(function () { if (!document.hidden) loadUptime(); }, 300000);
   // Countdowns tick every second without refetching.
-  setInterval(function () { if (!document.hidden && state.maint && state.maint.enabled) paint(); }, 1000);
+  setInterval(function () { if (!document.hidden && Object.keys(maintenanceMap()).length) paint(); }, 1000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadMaint(); loadMetrics(); } });
   window.addEventListener('resize', paint);
 })();

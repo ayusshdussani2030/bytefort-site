@@ -258,14 +258,15 @@ async function handleRequest(req, env) {
         }
       } catch (e) {}
 
-      // Fallback
+      // Fallback (the asset could not be read): a tiny page in the site's style.
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       return new Response(
-        '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-        '<title>[bf].xyz — Maintenance</title>' +
-        '<style>*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}body{font-family:system-ui,sans-serif;background:#05070b;color:#e2e8f0;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem}' +
-        '.container{text-align:center;max-width:500px}.badge{display:inline-block;font-family:monospace;font-size:.75rem;letter-spacing:.15em;color:#fcd34d;border:1px solid rgba(252,211,77,.3);padding:.3em .9em;border-radius:999px;margin-bottom:2rem}.title{font-size:2.5rem;font-weight:700;margin-bottom:1rem;line-height:1.2}.desc{color:#94a3b8;line-height:1.7;margin-bottom:2rem}.meta{font-family:monospace;font-size:.75rem;color:#64748b;border-top:1px solid rgba(100,116,139,.15);padding-top:1.5rem}</style></head>' +
-        '<body><div class="container"><div class="badge">UNDER MAINTENANCE</div><h1 class="title">' +
-        (state.message || 'Under Maintenance') + '</h1><div class="meta">Maintenance in progress</div></div></body></html>',
+        '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' +
+        '<title>bytefort · on the workbench</title>' +
+        '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f3efe6;color:#17150f;font-family:system-ui,sans-serif}' +
+        '.c{max-width:480px;text-align:center;background:#fffdf8;border:2px solid #17150f;border-radius:20px;box-shadow:8px 8px 0 #ff5b14;padding:28px}h1{margin:0 0 10px;font-size:2rem;letter-spacing:-.03em}p{margin:0;color:#3d392f;line-height:1.5}</style></head>' +
+        '<body><div class="c"><h1>The rack is on the workbench</h1><p>' +
+        esc(state.message || 'Everything comes back on its own. Try again in a few minutes.') + '</p></div></body></html>',
         { status: 200, headers: { 'Content-Type': 'text/html' } }
       );
     }
