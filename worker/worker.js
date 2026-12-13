@@ -38,6 +38,7 @@ const INSIDE_STALE_MS = 12 * 60000;
 const ALL_NAMES = [...TARGETS.map((t) => t.name), ...INSIDE];
 const SOURCE = Object.fromEntries(ALL_NAMES.map((n) => [n, INSIDE.includes(n) ? 'inside' : 'internet']));
 
+// cacheTtl: Workers KV refuses values under 60 s.
 async function readInside(kv, cacheTtl) {
   if (!kv) return null;
   try {
@@ -506,13 +507,13 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/health' || url.pathname === '/metrics' || url.pathname === '/') {
-      return jsonResponse(await checkAllHealth(env, 30));
+      return jsonResponse(await checkAllHealth(env, 60));
     }
 
     if (url.pathname === '/inside') {
       // The inside feed as the worker reads it (cheap: no probes). The homelab
       // probe reads this to write KV only when a state changes or it is getting old.
-      const stored = await readInside(env.BYTEFORT_UPTIME, 30);
+      const stored = await readInside(env.BYTEFORT_UPTIME, 60);
       return jsonResponse({ at: stored?.at || null, staleAfterMs: INSIDE_STALE_MS, services: insideResults(stored, Date.now()) });
     }
 
