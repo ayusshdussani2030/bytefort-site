@@ -8,7 +8,9 @@
   var SERVICE_NAMES = {
     auth: 'Authentik', jellyfin: 'Jellyfin', seerr: 'Jellyseerr',
     netbird: 'Netbird', ripper: 'Ripper', speedtest: 'Speed Test',
-    vault: 'Vaultwarden', homeassistant: 'Home Assistant'
+    vault: 'Vaultwarden', homeassistant: 'Home Assistant', n8n: 'n8n',
+    portainer: 'Portainer', monitoring: 'Checkmk', netbox: 'NetBox', wazuh: 'Wazuh',
+    frigate: 'Frigate', fleet: 'Fleet'
   };
   var redirectedFrom = new URLSearchParams(location.search).get('service');
 
@@ -21,19 +23,27 @@
 
   var dismissed = false;   // the visitor pressed OK for this maintenance window
   var lastActivatedAt = null;
-  var remaining = 0;
+  var endAt = NaN;
   var timer = null;
   var returnFocus = null;
 
   function pad(n) { return String(n).padStart(2, '0'); }
 
+  // Counts down to endAt (the expected return time); past it, says so.
   function renderCountdown() {
     if (!countdownEl) return;
-    if (remaining <= 0) { countdownEl.textContent = ''; return; }
+    if (isNaN(endAt)) { countdownEl.textContent = ''; return; }
+    var remaining = endAt - Date.now();
+    if (remaining <= 0) {
+      countdownEl.textContent = 'Running a little over · expected ' + istTime(new Date(endAt)) + ' IST';
+      countdownEl.classList.add('over');
+      return;
+    }
+    countdownEl.classList.remove('over');
     var h = Math.floor(remaining / 3600000);
     var m = Math.floor((remaining % 3600000) / 60000);
     var s = Math.floor((remaining % 60000) / 1000);
-    countdownEl.textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
+    countdownEl.textContent = pad(h) + ':' + pad(m) + ':' + pad(s) + ' · back about ' + istTime(new Date(endAt)) + ' IST';
   }
 
   function stopTimer() {
@@ -73,22 +83,63 @@
     return d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
   }
 
+  // "1h 05m", "12m 30s", "45s"
+  function fmtLeft(ms) {
+    var t = Math.max(0, Math.round(ms / 1000));
+    var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    if (h) return h + 'h ' + pad(m) + 'm';
+    if (m) return m + 'm ' + pad(sec) + 's';
+    return sec + 's';
+  }
+
+  // One "back in ..." phrase for an expected return time. Past the time it
+  // says the work is running over instead of counting into negatives.
+  function untilPhrase(until) {
+    var d = new Date(until);
+    if (isNaN(d)) return '';
+    var left = d.getTime() - Date.now();
+    if (left > 0) return 'back in ' + fmtLeft(left) + ' (about ' + istTime(d) + ' IST)';
+    return 'taking a little longer than planned (expected ' + istTime(d) + ' IST), back any minute';
+  }
+
+  function svcName(key) { return SERVICE_NAMES[key] || key; }
+
+  // The per-service part of the line: "Jellyfin is down for maintenance, back in
+  // 12m 05s (about 14:05 IST)". Uses the per-service times when the worker sends
+  // them, else the overall estimatedRestore.
+  function serviceText(data) {
+    var svcs = data.services && typeof data.services === 'object' ? data.services : {};
+    var keys = (data.affectedServices || []).slice();
+    Object.keys(svcs).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
+    if (!keys.length) return data.message || '';
+    var parts = keys.map(function (k) {
+      var until = svcs[k] || data.estimatedRestore;
+      return svcName(k) + ' is down for maintenance' + (until ? ', ' + untilPhrase(until) : '');
+    });
+    return parts.join('. ') + '.';
+  }
+
+  var lastData = null;
+
   // The weekly window, as the homelab publishes it (data.schedule):
   // { nextStart, nextEnd (ISO), summary }.
   function renderSchedule(data) {
+    lastData = data;
     if (!scheduleEl) return;
     var sch = data && data.schedule;
     var live = !!(data && data.enabled && data.scheduled);
-    var svcOnly = !!(data && data.enabled && !data.scheduled && data.targetServices === 'partial' && data.message);
+    var svcOnly = !!(data && data.enabled && !data.scheduled && data.targetServices === 'partial');
     var start = sch && sch.nextStart ? new Date(sch.nextStart) : null;
     var end = sch && sch.nextEnd ? new Date(sch.nextEnd) : null;
     if (svcOnly) {
+      var st = serviceText(data);
+      if (!st) { scheduleEl.hidden = true; return; }
       scheduleEl.textContent = '';
       var sl = document.createElement('span');
       sl.className = 'ms-label';
       sl.textContent = 'Maintenance';
       scheduleEl.appendChild(sl);
-      scheduleEl.appendChild(document.createTextNode(': ' + data.message));
+      scheduleEl.appendChild(document.createTextNode(': ' + st));
       scheduleEl.classList.add('live');
       scheduleEl.classList.remove('soon');
       scheduleEl.hidden = false;
@@ -98,8 +149,10 @@
     var text, label;
     if (live) {
       label = 'Scheduled maintenance in progress';
-      text = (end && !isNaN(end) ? ' until ' + istTime(end) + ' IST' : '') +
+      text = (end && !isNaN(end) ? ', ' + untilPhrase(end).replace(/^back in/, 'done in') : '') +
         '. Services restart one at a time and are back within a few minutes each.';
+      var extra = data.services && Object.keys(data.services).length ? ' ' + serviceText(data) : '';
+      text += extra;
     } else if (Date.now() >= start.getTime() && Date.now() < end.getTime()) {
       label = 'Scheduled maintenance window';
       text = ' now, until ' + istTime(end) + ' IST.';
@@ -119,6 +172,11 @@
     scheduleEl.classList.toggle('soon', !!soon);
     scheduleEl.hidden = false;
   }
+
+  // Keep the countdown in the line ticking between status checks.
+  setInterval(function () {
+    if (!document.hidden && lastData && lastData.enabled) renderSchedule(lastData);
+  }, 1000);
 
   function check() {
     fetch('/api/bf/maintenance/status', { cache: 'no-store' })
@@ -157,16 +215,12 @@
           : (data.scheduled ? '⚙️ Scheduled maintenance' : '⚙️ Under Maintenance');
         if (data.message) msgEl.textContent = data.message;
 
-        remaining = data.timeRemaining > 0 ? data.timeRemaining : 0;
+        var svcUntil = redirectedFrom && data.services && data.services[redirectedFrom];
+        endAt = svcUntil ? new Date(svcUntil).getTime()
+          : (data.estimatedRestore ? new Date(data.estimatedRestore).getTime() : NaN);
         renderCountdown();
         stopTimer();
-        if (remaining > 0) {
-          timer = setInterval(function () {
-            remaining = Math.max(0, remaining - 1000);
-            renderCountdown();
-            if (remaining <= 0) stopTimer();
-          }, 1000);
-        }
+        if (!isNaN(endAt)) timer = setInterval(renderCountdown, 1000);
         show();
       })
       .catch(function () {});

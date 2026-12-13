@@ -725,6 +725,7 @@ button { font-family: var(--font); cursor: pointer; border: none; background: no
   font-weight: 600; margin-bottom: 1.5rem;
 }
 .maint-modal .countdown:empty { display: none; }
+.maint-modal .countdown.over { font-size: .95rem; }
 .maint-modal .btn {
   padding: .65rem 1.5rem; background: var(--cyan); color: #000;
   border-radius: 8px; font-weight: 600; font-size: .85rem;

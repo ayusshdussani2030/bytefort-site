@@ -186,6 +186,11 @@ async function handleRequest(req, env) {
         targetServices: state.targetServices,
         affectedServices: state.affectedServices,
         activatedAt: state.activatedAt,
+        // Per-service expected return times ({ jellyfin: ISO, ... }), written by
+        // the homelab's per-service maintenance (homelab-manage action=maintenance).
+        services: state.enabled && state.svcMaint && typeof state.svcMaint === 'object'
+          ? state.svcMaint : {},
+        serverTime: new Date().toISOString(),
         timeRemaining: state.estimatedRestore
           ? Math.max(0, new Date(state.estimatedRestore).getTime() - Date.now())
           : null
