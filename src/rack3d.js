@@ -50,6 +50,15 @@ const LAYOUT = [
   { type: 'pdu', u: 1, h: 1 },
 ];
 
+// The non-server gear you can hover. Facts are read off the real boxes.
+const DEVICES = {
+  patch: { k: 'patch panel · 24 ports', name: 'Patch panel', m: 'Every run in the house lands here and jumps down to the Enterasys.' },
+  enterasys: { k: 'switch · 48 × 1G', name: 'Enterasys B5', m: 'The standby path. Every server, the router and the management switch have a quiet second link here, so the rack keeps running if the Dell dies.' },
+  dell: { k: 'core switch · 24 × 10G', name: 'Dell PC8024F', m: '10G to both Proxmox nodes, TrueNAS and the router. Spanning-tree root for the whole house.' },
+  opnsense: { k: 'router · firewall', name: 'OPNsense', m: 'Two ISPs with automatic failover. Every request from the internet comes in through here.' },
+  pdu: { k: 'power · PDU', name: 'Power', m: 'About 430 W at the wall for the whole rack, around the clock.' },
+};
+
 // ── Canvas texture helpers (drawing in metres) ───────────────────────────
 function canvas(wm, hm) {
   const c = document.createElement('canvas');
@@ -325,7 +334,7 @@ export function mount(fig, opt) {
   stage.appendChild(card);
   const hint = document.createElement('p');
   hint.className = 'r3-hint mono';
-  hint.textContent = (matchMedia('(pointer: fine)').matches ? 'hover a drive' : 'tap a drive') + (reduced ? '' : ' · scroll to pull pve out');
+  hint.textContent = (matchMedia('(pointer: fine)').matches ? 'hover a drive or switch' : 'tap a drive or switch') + (reduced ? '' : ' · scroll to pull pve out');
   stage.appendChild(hint);
   fig.insertBefore(stage, fig.firstChild);
 
@@ -457,6 +466,7 @@ export function mount(fig, opt) {
   const fans = [...roofFans];
   const caddyByProbe = {};
   const hostInfo = {};
+  const devices = {};    // network gear and PDU you can hover: { group, h, front, glow, glowGoal }
 
   const ledGeo = new THREE.BoxGeometry(0.0034, 0.0024, 0.0014);
   const ledGeoRound = new THREE.CylinderGeometry(0.0016, 0.0016, 0.0014, 12); ledGeoRound.rotateX(Math.PI / 2);
@@ -577,6 +587,11 @@ export function mount(fig, opt) {
     const face = new THREE.Mesh(new THREE.BoxGeometry(PANEL_W, h - 0.0008, 0.004), sideMats(faceMat(cv)));
     face.position.set(0, h / 2, -0.002); face.castShadow = true; g.add(face);
     if (depth) box(BODY_W, h - 0.003, depth, M.chassisDark, 0, h / 2, -0.004 - depth / 2, g);
+    if (DEVICES[spec.type]) {
+      face.userData = { kind: 'dev', dev: spec.type }; pick.push(face);
+      const front = face.material[4]; front.emissive = new THREE.Color(0xff5b14); front.emissiveIntensity = 0;
+      devices[spec.type] = { group: g, h, front, glow: 0, glowGoal: 0 };
+    }
     return g;
   }
   function ports(g, positions, color) {
@@ -729,6 +744,16 @@ export function mount(fig, opt) {
     const hit = ray.intersectObjects(pick, false)[0];
     return hit ? hit.object.userData : null;
   }
+  // Live line for a device, from what the status checks actually see.
+  function devState(dev) {
+    const pub = probes.filter((s) => s.access !== 'lan'), all = counts(probes), p = counts(pub);
+    const lineFor = (c, what) => (!c.known ? { cls: '', text: 'checking' } : { cls: c.down ? (c.up ? 'wait' : 'bad') : c.maint ? 'wait' : 'ok', text: c.up + ' of ' + c.n + ' ' + what });
+    if (dev === 'opnsense') return lineFor(p, 'reachable from the internet');
+    if (dev === 'dell') return lineFor(all, 'services answering');
+    if (dev === 'enterasys') return { cls: '', text: 'standby · idle' };
+    if (dev === 'pdu') return lineFor(all, 'services up');
+    return null;
+  }
   const word = (v) => (v === 'online' ? 'online' : v === 'maintenance' ? 'maintenance' : v ? 'down' : 'checking');
   function showCard(sel) {
     while (card.firstChild) card.removeChild(card.firstChild);
@@ -742,6 +767,13 @@ export function mount(fig, opt) {
       if (s.access === 'lan') add('span', 'r3-k', 'home only · checked from inside');
       add('span', 'r3-m', (typeof lat === 'number' ? lat + ' ms round-trip' : 'no reading yet') + (typeof up === 'number' ? ' · ' + (up >= 99.995 ? '100' : up.toFixed(2)) + '% up' : ''));
       add('span', 'r3-k', 'click to jump to it');
+    } else if (sel.kind === 'dev') {
+      const d = DEVICES[sel.dev];
+      add('span', 'r3-k', d.k);
+      add('strong', null, d.name);
+      const st = devState(sel.dev);
+      if (st) add('span', 'r3-s ' + st.cls, st.text);
+      add('span', 'r3-m', d.m);
     } else {
       const info = hostInfo[sel.host], c = counts(info.services);
       add('span', 'r3-k', sel.host === 'truenas' ? 'storage · R720xd' : 'proxmox node · R720');
@@ -751,12 +783,14 @@ export function mount(fig, opt) {
     }
     card.hidden = false;
   }
-  function selKey(s) { return s ? (s.kind === 'svc' ? 'svc:' + s.rec.svc.probe : 'host:' + s.host) : ''; }
+  function selKey(s) { return s ? (s.kind === 'svc' ? 'svc:' + s.rec.svc.probe : s.kind === 'dev' ? 'dev:' + s.dev : 'host:' + s.host) : ''; }
   function setCurrent(s) {
     if (selKey(s) === selKey(current)) return;
     current = s;
     Object.values(hostInfo).forEach((i) => i.caddies && i.caddies.forEach((c) => (c.pullGoal = 0)));
     if (s && s.kind === 'svc') s.rec.pullGoal = 0.028;
+    Object.values(devices).forEach((d) => (d.glowGoal = 0));
+    if (s && s.kind === 'dev') devices[s.dev].glowGoal = 0.07;
     if (s) showCard(s); else card.hidden = true;
     canvasEl.style.cursor = s ? 'pointer' : '';
     needsRender = true;
@@ -946,6 +980,10 @@ export function mount(fig, opt) {
       c.pull = reduced ? c.pullGoal : c.pull + (c.pullGoal - c.pull) * Math.min(1, dt * 9);
       c.group.position.z = c.pull;
     }
+    for (const d of Object.values(devices)) {
+      d.glow = reduced ? d.glowGoal : d.glow + (d.glowGoal - d.glow) * Math.min(1, dt * 9);
+      d.front.emissiveIntensity = d.glow;
+    }
     const spin = reduced ? 0 : dt * 22;
     for (const f of fans) f.rotation.z += spin;
     if (!reduced && Math.floor(t / 4) !== pduShow) { pduShow = Math.floor(t / 4); const p = hostInfo.pdu; p.lcd.draw(p.lcd.cv.g, p.lcd.cv.w, p.lcd.cv.h); p.lcd.t.needsUpdate = true; }
@@ -953,6 +991,7 @@ export function mount(fig, opt) {
     if (current) {
       const anchor = new THREE.Vector3();
       if (current.kind === 'svc') current.rec.group.getWorldPosition(anchor), anchor.y += current.rec.h / 2, anchor.z += 0.02;
+      else if (current.kind === 'dev') devices[current.dev].group.getWorldPosition(anchor), anchor.x += PANEL_W / 2, anchor.y += devices[current.dev].h, anchor.z += 0.02;
       else hostInfo[current.host].group.getWorldPosition(anchor), anchor.x += PANEL_W / 2, anchor.y += hostInfo[current.host].h, anchor.z += 0.02;
       anchor.project(camera);
       const x = (anchor.x * 0.5 + 0.5) * W, y = (-anchor.y * 0.5 + 0.5) * H;
