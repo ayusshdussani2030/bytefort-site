@@ -28,12 +28,19 @@ const TARGETS = [
 const AUTH_GATE = 'outpost.goauthentik.io';
 const STATUS_KEY = 'status';
 
+// Envoy's per-service maintenance page (homelab-config guests/101-rsproxy/envoy/bf-maint.py):
+// a 503 whose body says so. Reported as 'maintenance', not as an outage.
+const MAINT_MARK = 'is down for maintenance';
+
 async function pingHost(host, timeout, expect = []) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
+  // A unique query string so no cache (edge or subrequest) can answer for the origin:
+  // a cached icon once showed a service in maintenance as online.
+  const url = host + (host.includes('?') ? '&' : '?') + 'bf_probe=' + Date.now();
 
   try {
-    const response = await fetch(host, {
+    const response = await fetch(url, {
       signal: controller.signal,
       redirect: 'manual',
       headers: {
@@ -45,11 +52,18 @@ async function pingHost(host, timeout, expect = []) {
     });
 
     const location = response.headers.get('location') || '';
-    if (location.includes(AUTH_GATE)) return false;
+    if (location.includes(AUTH_GATE)) return { healthy: false, maintenance: false };
+    if (response.status === 503) {
+      const body = (await response.text()).slice(0, 8192);
+      return { healthy: false, maintenance: body.includes(MAINT_MARK) };
+    }
     // An app's own 401 (not the Authentik gate, handled above) proves it answers.
-    return (response.status >= 200 && response.status < 400) || expect.includes(response.status);
+    // Any 5xx is down.
+    const ok = response.status < 500
+      && ((response.status >= 200 && response.status < 400) || expect.includes(response.status));
+    return { healthy: ok, maintenance: false };
   } catch (error) {
-    return false;
+    return { healthy: false, maintenance: false };
   } finally {
     clearTimeout(timer);
   }
@@ -57,13 +71,13 @@ async function pingHost(host, timeout, expect = []) {
 
 async function checkTarget(target) {
   const start = Date.now();
-  const healthy = await pingHost(target.url, target.timeout, target.expect);
+  const { healthy, maintenance } = await pingHost(target.url, target.timeout, target.expect);
   const { expect, ...shown } = target;
   return {
     ...shown,
     healthy,
     latency: Date.now() - start,
-    status: healthy ? 'online' : 'offline',
+    status: maintenance ? 'maintenance' : (healthy ? 'online' : 'offline'),
     checkedAt: new Date().toISOString(),
   };
 }
@@ -129,7 +143,7 @@ function statusSnapshot(healthData, previous) {
   const now = timestampMs(healthData.timestamp);
   const elapsed = previous ? now - timestampMs(previous.checkedAt) : 0;
   for (const service of healthData.services) {
-    services[service.name] = service.status;
+    services[service.name] = service.healthy ? 'online' : 'offline';
     const prior = previous?.accounting?.[service.name];
     const priorStatus = prior ? previous.services[service.name] : undefined;
     accounting[service.name] = {
