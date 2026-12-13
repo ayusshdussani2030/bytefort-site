@@ -134,7 +134,7 @@ a { color: inherit; }
 .bar { position: sticky; top: 0; z-index: 40; background: var(--paper); border-bottom: var(--edge); }
 .bar-in { display: flex; align-items: center; gap: 22px; height: 64px; }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.logo-box { display: grid; gap: 3px; padding: 5px; width: 32px; height: 32px; background: var(--metal); border-radius: 6px; }
+.logo-box { display: grid; gap: 2px; padding: 4px 5px; width: 34px; height: 34px; background: var(--metal); border: 3px solid var(--orange); border-radius: 8px; box-sizing: border-box; }
 .logo-box i { display: block; background: var(--metal-ink); border-radius: 2px; position: relative; }
 .logo-box i::after { content: ''; position: absolute; right: 3px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: var(--go-led); }
 .logo-box i:nth-child(2)::after { background: var(--orange); }
