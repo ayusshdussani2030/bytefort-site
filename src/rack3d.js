@@ -15,7 +15,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -333,7 +333,8 @@ export function mount(fig, opt) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true, powerPreference: 'high-performance' });
   } catch (e) { stage.remove(); throw e; }
-  let dprCap = small ? 1.5 : 1.75;
+  // Up to 2x: at 1x a laptop panel shows stair-stepped edges.
+  let dprCap = 2;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12 / LIGHT;
@@ -444,21 +445,7 @@ export function mount(fig, opt) {
     box(0.002, RAIL_H, 0.045, M.steel, sx * (BODY_W / 2 + 0.022), Y0 + RAIL_H / 2, z - 0.0225, cab);
   }
 
-  // Door: glass in a steel frame, hinged on the left, swung open.
-  const door = new THREE.Group();
-  door.position.set(CAB_W / 2, PLINTH, CAB_D / 2 + 0.012);
-  cab.add(door);
-  {
-    const dh = CAB_H - PLINTH - 0.01, fw = 0.03;
-    box(CAB_W, fw, 0.016, M.powder, -CAB_W / 2, fw / 2, 0, door);
-    box(CAB_W, fw, 0.016, M.powder, -CAB_W / 2, dh - fw / 2, 0, door);
-    box(fw, dh, 0.016, M.powder, -fw / 2, dh / 2, 0, door);
-    box(fw, dh, 0.016, M.powder, -CAB_W + fw / 2, dh / 2, 0, door);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(CAB_W - 2 * fw, dh - 2 * fw), M.glass);
-    glass.position.set(-CAB_W / 2, dh / 2, 0); glass.renderOrder = 2; door.add(glass);
-    box(0.012, 0.14, 0.02, M.alu, -CAB_W + 0.016, dh / 2, 0.016, door);  // handle
-    for (const y of [0.12, dh - 0.12]) { const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.05, 16), M.alu); hg.position.set(0, y, 0); door.add(hg); }
-  }
+  // No front door: it hid the gear behind a pale glass slab, and racks at home run open.
 
   // ── Equipment ──────────────────────────────────────────────────────────
   const yOf = (u) => Y0 + (u - 1) * U;
@@ -811,23 +798,23 @@ export function mount(fig, opt) {
   function fitRadius(aspect) {
     // keep the whole cabinet in frame for narrow canvases
     const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), h = v * Math.min(1, aspect);
-    return 1.22 * Math.max(0.47 / Math.sin(Math.atan(v)), 0.64 / Math.sin(Math.atan(h)));
+    return 1.06 * Math.max(0.47 / Math.sin(Math.atan(v)), 0.64 / Math.sin(Math.atan(h)));
   }
   let baseR = 2.4, shiftY = 0;
 
   // ── Post-processing ────────────────────────────────────────────────────
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+  // The renderer's own antialias only covers the default framebuffer; the composer
+  // renders into its own target, so that target needs MSAA or every edge stair-steps.
+  const msaa = Math.min(8, renderer.capabilities.maxSamples || 4);
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: msaa }));
   composer.addPass(new RenderPass(scene, camera));
-  let bokeh = null;
-  if (!small && !reduced) {
-    bokeh = new BokehPass(scene, camera, { focus: 2.3, aperture: 0.0016, maxblur: 0.006 });
-    bokeh.materialBokeh.fragmentShader = bokeh.materialBokeh.fragmentShader.replace('gl_FragColor.a = 1.0;', '');
-    bokeh.materialBokeh.needsUpdate = true;
-    composer.addPass(bokeh);
-  }
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.65, 0.35, 1.3);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  // SMAA mops up what MSAA leaves on thin rails and cable edges at 1x screens.
+  const smaa = new SMAAPass();
+  smaa.enabled = (window.devicePixelRatio || 1) < 1.5;
+  composer.addPass(smaa);
 
   // ── Theme ──────────────────────────────────────────────────────────────
   function applyTheme() {
@@ -859,7 +846,7 @@ export function mount(fig, opt) {
   const ro = new ResizeObserver(resize); ro.observe(stage);
 
   // ── Loop ───────────────────────────────────────────────────────────────
-  let running = false, visible = true, raf = 0, last = performance.now(), t = 0, frames = 0, slow = 0;
+  let running = false, visible = true, raf = 0, last = performance.now(), t = 0, frames = 0, slow = 0, half = false, skip = false;
   const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; kick(); }, { threshold: 0 });
   io.observe(stage);
   document.addEventListener('visibilitychange', kick);
@@ -909,14 +896,17 @@ export function mount(fig, opt) {
   function frame(now) {
     if (!running) return;
     if (!reduced) raf = requestAnimationFrame(frame);
+    if (half && (skip = !skip)) return;  // 30 fps on a weak GPU
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-    // adaptive quality: drop DOF, then pixel ratio, if frames are slow
+    // Weak GPU: keep the image sharp and halve the frame rate instead of going
+    // blurry. Bloom goes first, then 30 fps, then pixel ratio (never below 1.25).
     if (!reduced) {
-      frames++; if (dt > 0.03) slow++;
+      frames++; if (dt > (half ? 0.05 : 0.03)) slow++;
       if (frames >= 90) {
         if (slow > 40) {
-          if (bokeh && bokeh.enabled) bokeh.enabled = false;
-          else if (dprCap > 1) { dprCap = 1; renderer.setPixelRatio(1); resize(); }
+          if (bloom.enabled) bloom.enabled = false;
+          else if (!half) half = true;
+          else if (dprCap > 1.25) { dprCap = 1.25; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap)); resize(); }
         }
         frames = 0; slow = 0;
       }
@@ -931,9 +921,9 @@ export function mount(fig, opt) {
     const pveY = hostInfo.pve.group.position.y + U;
     const sp = ease(Math.min(1, scrollP * 1.4));
     cam.r = baseR * (1.55 - 0.55 * e) * (1 - 0.42 * sp);
-    cam.az = -(1.1 - 0.62 * e) + 0.18 * sp + ptr.sx * 0.16 + (reduced ? 0 : Math.sin(t * 0.13) * 0.03);
+    cam.az = -(1.1 - 0.8 * e) + 0.18 * sp + ptr.sx * 0.16 + (reduced ? 0 : Math.sin(t * 0.13) * 0.03);
     cam.el = (0.04 + 0.16 * e) + 0.05 * sp - ptr.sy * 0.07;
-    target.set(0.24, THREE.MathUtils.lerp(CAB_H * 0.5, pveY, sp), THREE.MathUtils.lerp(0.06, ZF, sp));
+    target.set(0.03, THREE.MathUtils.lerp(CAB_H * 0.5, pveY, sp), THREE.MathUtils.lerp(0.06, ZF, sp));
     camera.position.set(target.x + cam.r * Math.sin(cam.az) * Math.cos(cam.el), target.y + cam.r * Math.sin(cam.el), target.z + cam.r * Math.cos(cam.az) * Math.cos(cam.el));
     camera.lookAt(target);
     // keep the focus in the part of the canvas that is still on screen while the page scrolls
@@ -942,9 +932,6 @@ export function mount(fig, opt) {
     const want = Math.max(0, Math.min(H * 0.45, visMid - H / 2));
     shiftY += (want - shiftY) * (reduced ? 1 : Math.min(1, dt * 8));
     if (Math.abs(shiftY) > 0.5) camera.setViewOffset(W, H, 0, -shiftY, W, H); else camera.clearViewOffset();
-    if (bokeh) bokeh.uniforms.focus.value = camera.position.distanceTo(new THREE.Vector3(0, target.y, ZF));
-    // door swings open during the intro
-    door.rotation.y = 1.8 * ease(Math.min(1, intro * 1.25));
     // servers: hovered host or the scroll pulls a unit out on its rails
     for (const u of units) {
       let goal = 0;
