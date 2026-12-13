@@ -29,7 +29,7 @@ const PX = 2600;
 const LIGHT = 0.42;                        // texture pixels per metre
 const C = { ink: '#17150f', paper: '#f3efe6', orange: '#ff5b14', green: '#22c55e', amber: '#f5b800', red: '#ff3b52' };
 
-// Where each public service usually runs. VMs move between pve and pve2;
+// Where each service usually runs. VMs move between pve and pve2;
 // anything not listed fills the next free bay.
 const HOME = {
   pve: ['Authentik', 'Vaultwarden', 'NetBird', 'Jellyfin', 'Jellyseerr', 'Ripper', 'Home Assistant', 'Frigate'],
@@ -752,6 +752,7 @@ export function mount(fig, opt) {
       add('strong', null, s.name);
       const st = add('span', 'r3-s ' + (v === 'online' ? 'ok' : v === 'maintenance' ? 'wait' : v ? 'bad' : ''), word(v));
       st.setAttribute('data-led', '');
+      if (s.access === 'lan') add('span', 'r3-k', 'home only · checked from inside');
       add('span', 'r3-m', (typeof lat === 'number' ? lat + ' ms round-trip' : 'no reading yet') + (typeof up === 'number' ? ' · ' + (up >= 99.995 ? '100' : up.toFixed(2)) + '% up' : ''));
       add('span', 'r3-k', 'click to jump to it');
     } else {

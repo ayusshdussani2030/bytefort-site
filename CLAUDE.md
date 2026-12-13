@@ -34,7 +34,9 @@ Design is **"the rack"**: paper `#f3efe6` / ink `#17150f` / orange `#ff5b14` in 
 
 ## Services
 
-`SERVICES` in `catalog.js` is the catalogue: every Envoy vhost. `key` is the subdomain and maintenance key; `access` is `public`, `signin` (Authentik gate) or `lan`; `probe` is the name in the status API, or `null` for LAN-only. Gated services are probed at one ungated path (homelab-config `guests/110-authentik/sso-health-paths.py`).
+`SERVICES` in `catalog.js` is the catalogue: every Envoy vhost. `key` is the subdomain and maintenance key; `access` is `public`, `signin` (Authentik gate) or `lan`; `probe` is the name in the status API. Public services are probed from the internet by the status worker; LAN-only services are checked from inside by homelab-config `cloudflare/inside_probe.py` (k3s CronJob `bytefort-inside-probe`, KV `inside` in BYTEFORT_UPTIME, `source: 'inside'`) and read `unknown` ("no reading") when that feed is over 12 min old. Gated services are probed at one ungated path (homelab-config `guests/110-authentik/sso-health-paths.py`).
+
+**The site must keep working with the homelab down** (owner rule 2026-12-13): it is served from Cloudflare (static assets + KV), the status worker probes from Cloudflare, and nothing at request time may call the homelab. The homelab only pushes (deploys, maintenance state, deploy feed, inside feed). Maintenance the homelab turned on (`activatedBy` homelab-maint / homelab-svc-maint) is ignored by the site worker 10 min after its end time (`effectiveState`), so a dead homelab cannot leave the site stuck in maintenance. Tests: `node --test maintenance-worker/maintenance.test.mjs`.
 
 When adding or removing a service: `catalog.js`, `SERVICE_NAMES` in `maintenance/index.html`, the worker's `TARGETS` on branch `api` (if public) plus its health path in homelab-config, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should redirect during maintenance.
 

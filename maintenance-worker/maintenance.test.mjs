@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+const src = await readFile(new URL('./worker.js', import.meta.url), 'utf8');
+const { effectiveState: eff } = await import('data:text/javascript;base64,' + Buffer.from(src + '\nexport { effectiveState };').toString('base64'));
+const now = Date.parse('2026-12-13T18:00:00Z');
+test('admin maintenance never expires here', () => {
+  const s = { enabled: true, activatedBy: 'admin', targetServices: 'all', estimatedRestore: '2026-12-13T10:00:00Z' };
+  assert.equal(eff(s, now), s);
+});
+test('a dead homelab cannot leave the weekly window on', () => {
+  const s = { enabled: true, activatedBy: 'homelab-maint', targetServices: 'partial', affectedServices: [], estimatedRestore: '2026-12-13T17:40:00Z' };
+  assert.equal(eff(s, now).enabled, false);
+  assert.equal(eff(s, Date.parse('2026-12-13T17:45:00Z')).enabled, true);
+});
+test('expired per-service entries drop, live ones stay', () => {
+  const s = { enabled: true, activatedBy: 'homelab-svc-maint', targetServices: 'partial', affectedServices: ['qbit', 'sonarr'],
+    svcMaint: { qbit: '2026-12-13T17:00:00Z', sonarr: '2026-12-13T18:30:00Z' }, estimatedRestore: '2026-12-13T18:30:00Z' };
+  const e = eff(s, now);
+  assert.equal(e.enabled, true);
+  assert.deepEqual(e.affectedServices, ['sonarr']);
+  assert.equal(eff(s, Date.parse('2026-12-13T19:00:00Z')).enabled, false);
+});

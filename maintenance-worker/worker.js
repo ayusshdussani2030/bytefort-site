@@ -60,6 +60,26 @@ async function getState(kv) {
   };
 }
 
+// Maintenance the homelab turned on (the weekly window, or one service) ends on its
+// own here if the homelab cannot switch it off: bytefort.xyz runs on Cloudflare so
+// that it keeps telling the truth when the homelab is down, and a record left on by
+// a dead homelab would otherwise show "maintenance" forever and hide the outage.
+// Admin-panel maintenance is never touched. GRACE covers a sync running late.
+const HOMELAB_BY = ['homelab-maint', 'homelab-svc-maint'];
+const HOMELAB_GRACE_MS = 10 * 60000;
+function effectiveState(state, now = Date.now()) {
+  if (!state || !state.enabled || !HOMELAB_BY.includes(state.activatedBy)) return state;
+  const live = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) && t + HOMELAB_GRACE_MS > now; };
+  const sm = state.svcMaint && typeof state.svcMaint === 'object' ? state.svcMaint : {};
+  const keptSvc = Object.fromEntries(Object.entries(sm).filter(([, until]) => live(until)));
+  const windowOn = state.activatedBy === 'homelab-maint' && live(state.estimatedRestore);
+  const affected = (state.affectedServices || []).filter((k) => !(k in sm) || k in keptSvc);
+  if (!windowOn && !affected.length) {
+    return { ...state, enabled: false, affectedServices: [], svcMaint: {}, activatedBy: 'admin', expiredHomelab: true };
+  }
+  return { ...state, svcMaint: keptSvc, affectedServices: affected, activatedBy: windowOn ? state.activatedBy : 'homelab-svc-maint' };
+}
+
 async function putState(kv, state) {
   await kv.put('maintenance:state', JSON.stringify(state));
 }
@@ -293,7 +313,7 @@ async function handleRequest(req, env) {
 
     // ── Public status endpoint (no auth needed) ─────────
     if (url.pathname === '/api/bf/maintenance/status') {
-      const state = await getState(kv);
+      const state = effectiveState(await getState(kv));
       // The weekly maintenance window, written by the homelab
       // (homelab-config cloudflare/bytefort_maint_sync.py).
       let schedule = null;
@@ -395,7 +415,7 @@ async function handleRequest(req, env) {
     // ── Full maintenance takes over the whole dashboard ──
     // Partial maintenance (specific services only) leaves the dashboard live —
     // index.html's own status poll shows a lighter in-page notice instead.
-    const state = await getState(kv);
+    const state = effectiveState(await getState(kv));
     if (state.enabled && state.targetServices !== 'partial') {
       try {
         const res = await fetchAsset(env, req, '/maintenance/index.html');
@@ -440,7 +460,7 @@ async function handleRequest(req, env) {
   // letting visitors hit a dead/unreachable origin.
   const svcKey = SUBDOMAIN_SERVICE_MAP[subdomainOf(url.hostname)];
   if (svcKey) {
-    const state = await getState(kv);
+    const state = effectiveState(await getState(kv));
     const gated = state.enabled &&
       (state.targetServices !== 'partial' || state.affectedServices.includes(svcKey));
     if (gated) {

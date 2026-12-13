@@ -216,7 +216,8 @@
         var c = el('div', 'comp' + (kind === 'on' ? ' is-on' : kind === 'down' ? ' is-down' : kind === 'wait' ? ' is-wait' : '') + (s.probe ? '' : ' lan'));
         var top = el('div', 'comp-top');
         top.append(el('span', 'led' + (kind && kind !== 'home' ? ' ' + kind : kind === 'home' ? ' home' : '')), el('span', 'comp-name', s.name),
-          el('span', 'comp-state ' + kind, { on: 'operational', down: 'outage', wait: 'maintenance', home: 'home only' }[kind] || 'unknown'));
+          el('span', 'comp-state ' + kind, { on: 'operational', down: 'outage', wait: 'maintenance', home: 'home only' }[kind] || (s.access === 'lan' ? 'no reading' : 'unknown')));
+        if (s.access === 'lan' && s.probe) top.appendChild(el('span', 'comp-src', 'checked from inside'));
         if (s.probe) {
           var t = sumRows(rowsFor(s.probe, all));
           var pct = el('span', 'comp-pct', t.up + t.down > 0 ? pctText(t.up / (t.up + t.down) * 100) + '%' : '—');
@@ -271,7 +272,9 @@
       if (t.maint > 0) tip.appendChild(el('div', null, 'planned maintenance ' + dur(t.maint) + ' (not counted)'));
       var span = t.up + t.down + t.maint, whole = b.to - b.from;
       if (span < whole * 0.97 && b.to <= Date.now()) tip.appendChild(el('div', 'tl', 'measured ' + dur(span) + ' of ' + dur(whole)));
-      tip.appendChild(el('div', 'tl', t.src ? 'source: ' + t.src + ' history (backfilled)' : 'source: internet probes'));
+      var lanSvc = byProbe(probe);
+      tip.appendChild(el('div', 'tl', t.src ? 'source: ' + t.src + ' history (backfilled)' :
+        lanSvc && lanSvc.access === 'lan' ? 'source: checked from inside the homelab' : 'source: internet probes'));
     }
     var inc = incidentsOn(probe, b.from, b.to);
     if (inc.length) {

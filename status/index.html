@@ -66,6 +66,7 @@
 .bar-d.bf{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.28) 0 2px,transparent 2px 5px)}
 .bars-foot{display:flex;justify-content:space-between;font:.68rem var(--mono);color:var(--muted);margin-top:4px}
 .comp.lan .bars{display:none}
+.comp-src{font:600 .66rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border:1px solid var(--paper-lo);border-radius:4px;padding:1px 6px}
 .comp.lan .comp-note{font:.76rem var(--mono);color:var(--muted);margin-top:4px}
 /* Tooltip */
 .tip{position:fixed;z-index:95;pointer-events:none;max-width:280px;background:var(--metal);color:var(--metal-ink);border:2px solid #000;border-radius:10px;padding:10px 12px;font:.76rem/1.45 var(--mono);box-shadow:5px 5px 0 var(--orange);opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
@@ -116,7 +117,7 @@
     <div>
       <p class="kicker">status board · checked from the internet every 5 minutes</p>
       <h1 id="bannerTitle">Reading the lights…</h1>
-      <p class="blurb" id="bannerText">Each service is probed from Cloudflare's edge, outside the house. Planned maintenance is shown, and never counted as downtime.</p>
+      <p class="blurb" id="bannerText">Public services are probed from Cloudflare's edge, outside the house; home-only ones are checked from inside and read &ldquo;no reading&rdquo; if that check goes quiet. Planned maintenance is shown, and never counted as downtime.</p>
     </div>
     <div class="plate" role="status" aria-live="polite">
       <div class="plate-row">
