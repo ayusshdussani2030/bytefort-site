@@ -187,7 +187,7 @@
   // Which keys are under maintenance now, with their expected return (ms or NaN).
   function maintenanceMap() {
     var m = state.maint, out = {};
-    if (!m || !m.enabled) return out;
+    if (!m || !m.enabled) return withProbeMaintenance(out);
     var svcTimes = m.services && typeof m.services === 'object' ? m.services : {};
     var restore = m.estimatedRestore ? Date.parse(m.estimatedRestore) : NaN;
     if (m.targetServices !== 'partial') {
@@ -197,6 +197,15 @@
     var keys = (m.affectedServices || []).slice();
     Object.keys(svcTimes).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
     keys.forEach(function (k) { out[k] = svcTimes[k] ? Date.parse(svcTimes[k]) : restore; });
+    return withProbeMaintenance(out);
+  }
+
+  // The status API also sees Envoy's per-service maintenance page (503), even when the
+  // site's maintenance record does not list that service (or has already expired it).
+  function withProbeMaintenance(out) {
+    SERVICES.forEach(function (s) {
+      if (s.probe && state.metrics[s.probe] === 'maintenance' && !Object.prototype.hasOwnProperty.call(out, s.key)) out[s.key] = NaN;
+    });
     return out;
   }
 
@@ -393,7 +402,9 @@
   function loadMetrics() {
     return getJSON(METRICS_URL, 12000).then(function (d) {
       var next = {};
-      (d.services || []).forEach(function (s) { if (s && s.name) next[s.name] = s.status === 'online' ? 'online' : 'offline'; });
+      (d.services || []).forEach(function (s) {
+        if (s && s.name) next[s.name] = s.status === 'online' || s.status === 'maintenance' ? s.status : 'offline';
+      });
       state.metrics = next;
       state.metricsOk = true;
       $('apiNotice').hidden = true;
