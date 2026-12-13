@@ -141,7 +141,7 @@
       setClass(b.led, 'led' + (kind ? ' ' + kind : ''));
       setClass(b.root, 'blade' + (kind === 'down' ? ' is-down' : kind === 'wait' ? ' is-wait' : ''));
       if (typeof lat === 'number' && v) {
-        b.bar.style.width = Math.max(6, Math.min(100, lat / 5)) + '%';
+        b.bar.style.width = Math.max(6, Math.min(100, Math.sqrt(lat / 2500) * 100)) + '%';
         setText(b.ms, v === 'online' ? lat + 'ms' : v === 'maintenance' ? 'maint' : 'down');
       }
     });
@@ -504,7 +504,7 @@
       if (n) {
         setText($('statUptime'), pctText(sum / n) + '%');
         var since = d.trackingStartedAt ? new Date(d.trackingStartedAt) : null;
-        setText($('statUptimeLabel'), since && !isNaN(since) ? 'up since ' + ist(since, { day: 'numeric', month: 'short' }) : 'uptime');
+        setText($('statUptimeLabel'), since && !isNaN(since) ? 'since ' + ist(since, { day: 'numeric', month: 'short' }) : 'uptime');
       } else {
         setText($('statUptime'), '—');
         setText($('statUptimeLabel'), 'uptime (just started counting)');
