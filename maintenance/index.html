@@ -381,25 +381,23 @@
         svcEl.classList.add('show');
       }
 
-      // Fetch maintenance state from the worker
-      fetch('/api/bf/maintenance/status')
-        .then(r => r.json())
-        .then(data => {
-          if (data.enabled) {
-            if (data.message) {
-              document.getElementById('maintDesc').textContent = data.message;
-            }
-            if (data.timeRemaining && data.timeRemaining > 0) {
-              startCountdown(data.timeRemaining);
-            } else {
-              document.getElementById('countdownBox').style.display = 'none';
-              document.querySelector('.countdown-caption').style.display = 'none';
-            }
-          }
-        })
-        .catch(() => {
-          // No worker or API unreachable — show default page
-        });
+      // Maintenance state from the worker, re-checked every 30 s. The countdown
+      // runs to the expected return time; past it the caption says the work is
+      // running over. When maintenance ends the visitor goes back to the page.
+      function check() {
+        fetch('/api/bf/maintenance/status', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            document.getElementById('updated').textContent = new Date().toLocaleString();
+            if (!data.enabled) { location.replace('/'); return; }
+            if (data.message) document.getElementById('maintDesc').textContent = data.message;
+            var until = (svc && data.services && data.services[svc]) || data.estimatedRestore;
+            setEnd(until ? new Date(until).getTime() : NaN);
+          })
+          .catch(function () {});
+      }
+      check();
+      setInterval(function () { if (!document.hidden) check(); }, 30000);
 
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -461,34 +459,33 @@
       frame();
     })();
 
-    function startCountdown(ms) {
-      function tick() {
-        var remaining = Math.max(0, ms);
-        var hours = Math.floor(remaining / 3600000);
-        var mins = Math.floor((remaining % 3600000) / 60000);
-        var secs = Math.floor((remaining % 60000) / 1000);
-        var h = document.getElementById('cdHours');
-        var m = document.getElementById('cdMins');
-        var s = document.getElementById('cdSecs');
-        if (h) h.textContent = String(hours).padStart(2, '0');
-        if (m) m.textContent = String(mins).padStart(2, '0');
-        if (s) s.textContent = String(secs).padStart(2, '0');
-        if (remaining <= 0) {
-          clearInterval(timer);
-          fetch('/api/bf/maintenance/status')
-            .then(r => r.json())
-            .then(data => {
-              if (data.enabled && data.timeRemaining > 0) {
-                startCountdown(data.timeRemaining);
-              }
-            })
-            .catch(() => {});
-          return;
-        }
-        ms -= 1000;
+    var endAt = NaN, cdTimer = null;
+    function istTime(d) {
+      return d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+    function setEnd(t) {
+      endAt = t;
+      var box = document.getElementById('countdownBox');
+      var cap = document.querySelector('.countdown-caption');
+      if (isNaN(endAt)) {
+        box.style.display = 'none'; cap.style.display = 'none';
+        if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+        return;
       }
-      var timer = setInterval(tick, 1000);
+      box.style.display = ''; cap.style.display = '';
+      if (!cdTimer) cdTimer = setInterval(tick, 1000);
       tick();
+    }
+    function tick() {
+      var remaining = Math.max(0, endAt - Date.now());
+      var two = function (n) { return String(n).padStart(2, '0'); };
+      document.getElementById('cdHours').textContent = two(Math.floor(remaining / 3600000));
+      document.getElementById('cdMins').textContent = two(Math.floor((remaining % 3600000) / 60000));
+      document.getElementById('cdSecs').textContent = two(Math.floor((remaining % 60000) / 1000));
+      var cap = document.querySelector('.countdown-caption');
+      cap.textContent = remaining > 0
+        ? 'EXPECTED BACK AROUND ' + istTime(new Date(endAt)) + ' IST'
+        : 'RUNNING A LITTLE OVER · EXPECTED ' + istTime(new Date(endAt)) + ' IST · BACK ANY MINUTE';
     }
   </script>
 </body>
