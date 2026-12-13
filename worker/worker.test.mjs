@@ -369,3 +369,42 @@ test('maintenance gets its own incident kind', async (t) => {
   assert.ok(data.incidents[0].end);
   assert.equal(data.days['2026-09-17'].n8n[2], hour);
 });
+
+test('home-only services come from the inside feed and go unknown when it is stale', async (t) => {
+  const h = harness(t);
+  const feed = (at, status) => JSON.stringify({ at: new Date(at).toISOString(), services: { Sonarr: { status, latency: 12.4 }, 'Pi-hole': { status: 'online', latency: 3 } } });
+  h.other.inside = feed(start, 'online');
+  await h.run();
+  let m = await (await worker.fetch(new Request('https://example.test/metrics'), h.env)).json();
+  const sonarr = m.services.find((s) => s.name === 'Sonarr');
+  assert.equal(sonarr.status, 'online');
+  assert.equal(sonarr.source, 'inside');
+  assert.equal(sonarr.latency, 12);
+  // A name the feed did not report reads unknown and does not make the site degraded.
+  assert.equal(m.services.find((s) => s.name === 'GitLab').status, 'unknown');
+  assert.equal(m.status, 'healthy');
+  let up = await h.uptime();
+  assert.equal(up.services.find((s) => s.name === 'Sonarr').source, 'inside');
+
+  // Feed stops: after 12 minutes every inside service is unknown, never up.
+  h.at(0.5);
+  m = await (await worker.fetch(new Request('https://example.test/inside'), h.env)).json();
+  assert.ok(m.services.every((s) => s.status === 'unknown'));
+  await h.run();
+  h.at(1.5); await h.run();
+  up = await h.uptime();
+  const s = up.services.find((x) => x.name === 'Sonarr');
+  // 30 min online, then unknown: unknown time is left out, so uptime stays 100%.
+  assert.equal(Math.round(s.uptimePct), 100);
+  assert.ok(s.unknownMs >= hour);
+
+  // Feed back with Sonarr down: counted as downtime.
+  h.other.inside = feed(start + 1.5 * hour, 'offline');
+  await h.run();
+  h.at(2); h.other.inside = feed(start + 2 * hour, 'offline'); await h.run();
+  up = await h.uptime();
+  assert.ok(up.services.find((x) => x.name === 'Sonarr').uptimePct < 100);
+  const hist = await h.history();
+  assert.equal(hist.services.find((x) => x.name === 'Sonarr').source, 'inside');
+  assert.ok(hist.incidents.some((i) => i.kind === 'outage' && i.services.some((e) => e.name === 'Sonarr')));
+});
