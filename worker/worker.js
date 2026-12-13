@@ -27,6 +27,46 @@ const TARGETS = [
   { name: 'n8n', url: 'https://n8n.bytefort.xyz/healthz', timeout: 5000, type: 'http' },
 ];
 
+// LAN-only services can't be probed from the internet. The homelab checks them
+// from inside every minute (homelab-config cloudflare/inside_probe.py, k3s
+// CronJob bytefort-inside-probe) and writes KV 'inside' = {at, services: {name:
+// {status, latency}}}: names, states and timings only. If that feed is older than
+// INSIDE_STALE_MS the services read 'unknown', never 'up'.
+const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Bazarr', 'qBittorrent', 'Proxmox Datacenter Manager', 'Fleet', 'Pi-hole', 'UniFi', 'GitLab'];
+const INSIDE_KEY = 'inside';
+const INSIDE_STALE_MS = 12 * 60000;
+const ALL_NAMES = [...TARGETS.map((t) => t.name), ...INSIDE];
+const SOURCE = Object.fromEntries(ALL_NAMES.map((n) => [n, INSIDE.includes(n) ? 'inside' : 'internet']));
+
+async function readInside(kv, cacheTtl) {
+  if (!kv) return null;
+  try {
+    const raw = await kv.get(INSIDE_KEY, cacheTtl ? { cacheTtl } : undefined);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && typeof v === 'object' ? v : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function insideResults(stored, now) {
+  const at = stored ? timestampMs(stored.at) : NaN;
+  const fresh = Number.isFinite(at) && at <= now + 60000 && now - at <= INSIDE_STALE_MS;
+  return INSIDE.map((name) => {
+    const s = stored?.services?.[name];
+    const status = fresh && s && ['online', 'offline', 'maintenance'].includes(s.status) ? s.status : 'unknown';
+    return {
+      name,
+      type: 'inside',
+      source: 'inside',
+      healthy: status === 'online',
+      latency: status !== 'unknown' && Number.isFinite(s?.latency) ? Math.round(s.latency) : null,
+      status,
+      checkedAt: Number.isFinite(at) ? new Date(at).toISOString() : null,
+    };
+  });
+}
+
 const AUTH_GATE = 'outpost.goauthentik.io';
 const STATUS_KEY = 'status';
 
@@ -77,6 +117,7 @@ async function checkTarget(target) {
   const { expect, bust, ...shown } = target;
   return {
     ...shown,
+    source: 'internet',
     healthy,
     latency: Date.now() - start,
     status: maintenance ? 'maintenance' : (healthy ? 'online' : 'offline'),
@@ -84,15 +125,21 @@ async function checkTarget(target) {
   };
 }
 
-async function checkAllHealth() {
-  const results = await Promise.all(TARGETS.map(checkTarget));
-  const onlineCount = results.filter((result) => result.healthy).length;
+async function checkAllHealth(env, cacheTtl) {
+  const [probed, stored] = await Promise.all([
+    Promise.all(TARGETS.map(checkTarget)),
+    readInside(env && env.BYTEFORT_UPTIME, cacheTtl),
+  ]);
+  const results = [...probed, ...insideResults(stored, Date.now())];
+  // 'unknown' (a stale inside feed) is neither up nor down.
+  const known = results.filter((result) => result.status !== 'unknown');
+  const onlineCount = known.filter((result) => result.healthy).length;
 
   return {
-    status: onlineCount === results.length ? 'healthy' : 'degraded',
+    status: onlineCount === known.length ? 'healthy' : 'degraded',
     services: results,
     timestamp: new Date().toISOString(),
-    overallUptime: Math.round((onlineCount / results.length) * 100),
+    overallUptime: known.length ? Math.round((onlineCount / known.length) * 100) : null,
   };
 }
 
@@ -120,7 +167,7 @@ function timestampMs(value) {
 // down. Restarted once more because v3 had already counted the afternoon's maintenance
 // as downtime.
 const SNAPSHOT_VERSION = 4;
-const STATES = ['online', 'offline', 'maintenance'];
+const STATES = ['online', 'offline', 'maintenance', 'unknown'];
 
 function validAccounting(snapshot, name, checkpoint) {
   const status = snapshot.services?.[name];
@@ -128,12 +175,15 @@ function validAccounting(snapshot, name, checkpoint) {
   const start = timestampMs(accounting?.trackingStart);
   const since = timestampMs(accounting?.statusSince);
   const maint = accounting?.maintenanceMs;
+  // unknownMs (time with no reading: a stale inside feed) is optional, added 2026-12-13.
+  const unknown = accounting?.unknownMs ?? 0;
   return STATES.includes(status)
     && Number.isFinite(maint) && maint >= 0
+    && Number.isFinite(unknown) && unknown >= 0
     && Number.isFinite(start) && start <= checkpoint
     && Number.isFinite(since) && since >= start && since <= checkpoint
     && Number.isFinite(accounting?.totalUptimeMs)
-    && accounting.totalUptimeMs >= 0 && accounting.totalUptimeMs + maint <= checkpoint - start;
+    && accounting.totalUptimeMs >= 0 && accounting.totalUptimeMs + maint + unknown <= checkpoint - start;
 }
 
 function validSnapshot(snapshot, now) {
@@ -163,6 +213,7 @@ function statusSnapshot(healthData, previous) {
       statusSince: prior && priorStatus === status ? prior.statusSince : healthData.timestamp,
       totalUptimeMs: (prior?.totalUptimeMs || 0) + (priorStatus === 'online' ? elapsed : 0),
       maintenanceMs: (prior?.maintenanceMs || 0) + (priorStatus === 'maintenance' ? elapsed : 0),
+      unknownMs: (prior?.unknownMs || 0) + (priorStatus === 'unknown' ? elapsed : 0),
     };
   }
   return {
@@ -177,8 +228,8 @@ function statusSnapshot(healthData, previous) {
 function statusesChanged(previous, current) {
   if (!previous || !previous.services || typeof previous.services !== 'object') return true;
 
-  for (const target of TARGETS) {
-    if (previous.services[target.name] !== current.services[target.name]) return true;
+  for (const name of new Set([...Object.keys(previous.services), ...Object.keys(current.services)])) {
+    if (previous.services[name] !== current.services[name]) return true;
   }
   return false;
 }
@@ -378,11 +429,12 @@ async function historyResponse(kv) {
     for (const [name, row] of Object.entries(rows)) (days[day] ||= {})[name] = row.map((v) => Math.round(v));
   }
   const dayList = Object.keys(days).sort();
-  const services = TARGETS.map((target) => ({
-    name: target.name,
-    status: valid && snapshot.services[target.name] ? snapshot.services[target.name] : 'unknown',
-    since: valid ? snapshot.accounting?.[target.name]?.statusSince || null : null,
-    probeSince: valid ? snapshot.accounting?.[target.name]?.trackingStart || null : null,
+  const services = ALL_NAMES.map((name) => ({
+    name,
+    source: SOURCE[name],
+    status: valid && snapshot.services[name] ? snapshot.services[name] : 'unknown',
+    since: valid ? snapshot.accounting?.[name]?.statusSince || null : null,
+    probeSince: valid ? snapshot.accounting?.[name]?.trackingStart || null : null,
   }));
   return {
     generatedAt: new Date(now).toISOString(),
@@ -401,22 +453,26 @@ function uptimeResponse(snapshot) {
   const hasSnapshot = validSnapshot(snapshot, now);
   const checkedAt = hasSnapshot ? snapshot.checkedAt : null;
   const elapsed = hasSnapshot ? now - timestampMs(checkedAt) : 0;
-  const services = TARGETS.map((target) => {
-    const accounting = hasSnapshot ? snapshot.accounting[target.name] || null : null;
-    const status = accounting ? snapshot.services[target.name] : 'unknown';
+  const services = ALL_NAMES.map((name) => {
+    const accounting = hasSnapshot ? snapshot.accounting[name] || null : null;
+    const status = accounting ? snapshot.services[name] : 'unknown';
     const online = status === 'online';
     const observationMs = accounting ? now - timestampMs(accounting.trackingStart) : 0;
     // Assume the last recorded state continues; reads never persist elapsed time.
     const totalUptimeMs = accounting ? accounting.totalUptimeMs + (online ? elapsed : 0) : null;
     const maintenanceMs = accounting ? accounting.maintenanceMs + (status === 'maintenance' ? elapsed : 0) : null;
-    // Planned maintenance is not downtime: uptime is measured over the time outside it.
-    const countedMs = observationMs - (maintenanceMs || 0);
+    const unknownMs = accounting ? (accounting.unknownMs || 0) + (status === 'unknown' ? elapsed : 0) : null;
+    // Planned maintenance is not downtime, and time with no reading is neither:
+    // uptime is measured over the time outside both.
+    const countedMs = observationMs - (maintenanceMs || 0) - (unknownMs || 0);
     const uptimePct = countedMs > 0 ? (totalUptimeMs / countedMs) * 100 : null;
     return {
-      name: target.name,
+      name,
+      source: SOURCE[name],
       uptimePct,
       totalUptimeMs,
       maintenanceMs,
+      unknownMs,
       trackingStart: accounting?.trackingStart || null,
       observationMs,
       trackingDays: accounting ? observationMs / 86400000 : null,
@@ -450,7 +506,14 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === '/health' || url.pathname === '/metrics' || url.pathname === '/') {
-      return jsonResponse(await checkAllHealth());
+      return jsonResponse(await checkAllHealth(env, 30));
+    }
+
+    if (url.pathname === '/inside') {
+      // The inside feed as the worker reads it (cheap: no probes). The homelab
+      // probe reads this to write KV only when a state changes or it is getting old.
+      const stored = await readInside(env.BYTEFORT_UPTIME, 30);
+      return jsonResponse({ at: stored?.at || null, staleAfterMs: INSIDE_STALE_MS, services: insideResults(stored, Date.now()) });
     }
 
     if (url.pathname === '/history') {
@@ -484,7 +547,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       try {
-        const healthData = await checkAllHealth();
+        const healthData = await checkAllHealth(env);
         await updateStatusSnapshot(env, healthData);
       } catch (error) {
         console.error('scheduled handler failed:', error);
