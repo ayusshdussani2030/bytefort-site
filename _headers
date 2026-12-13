@@ -17,3 +17,7 @@
 
 /maintenance/*
   X-Robots-Tag: noindex
+
+/deployments/*
+  X-Robots-Tag: noindex
+  Cache-Control: no-store
