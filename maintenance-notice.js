@@ -79,8 +79,21 @@
     if (!scheduleEl) return;
     var sch = data && data.schedule;
     var live = !!(data && data.enabled && data.scheduled);
+    var svcOnly = !!(data && data.enabled && !data.scheduled && data.targetServices === 'partial' && data.message);
     var start = sch && sch.nextStart ? new Date(sch.nextStart) : null;
     var end = sch && sch.nextEnd ? new Date(sch.nextEnd) : null;
+    if (svcOnly) {
+      scheduleEl.textContent = '';
+      var sl = document.createElement('span');
+      sl.className = 'ms-label';
+      sl.textContent = 'Maintenance';
+      scheduleEl.appendChild(sl);
+      scheduleEl.appendChild(document.createTextNode(': ' + data.message));
+      scheduleEl.classList.add('live');
+      scheduleEl.classList.remove('soon');
+      scheduleEl.hidden = false;
+      return;
+    }
     if (!live && (!start || isNaN(start) || !end || isNaN(end))) { scheduleEl.hidden = true; return; }
     var text, label;
     if (live) {
@@ -125,6 +138,17 @@
         if (data.activatedAt !== lastActivatedAt) {
           lastActivatedAt = data.activatedAt;
           dismissed = false;
+        }
+        // Maintenance on only some services (a single service, or the weekly
+        // rolling window) leaves the dashboard usable: the line above the
+        // service cards says so, and the cards show which ones. The full-screen
+        // notice is for maintenance of everything, or for a visitor sent here
+        // from a service that is down.
+        var affected = data.affectedServices || [];
+        var fromAffected = redirectedFrom && affected.indexOf(redirectedFrom) !== -1;
+        if (data.targetServices === 'partial' && !fromAffected) {
+          if (!overlay.hidden) hide();
+          return;
         }
         if (dismissed) return;
 
