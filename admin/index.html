@@ -446,13 +446,30 @@
   function renderSvcCheckboxes(data) {
     const services = [
       { name: 'Authentik', url: 'auth.bytefort.xyz', key: 'auth' },
+      { name: 'Vaultwarden', url: 'vault.bytefort.xyz', key: 'vault' },
+      { name: 'NetBird', url: 'netbird.bytefort.xyz', key: 'netbird' },
       { name: 'Jellyfin', url: 'jellyfin.bytefort.xyz', key: 'jellyfin' },
       { name: 'Jellyseerr', url: 'seerr.bytefort.xyz', key: 'seerr' },
-      { name: 'Netbird', url: 'netbird.bytefort.xyz', key: 'netbird' },
       { name: 'Ripper', url: 'ripper.bytefort.xyz', key: 'ripper' },
-      { name: 'Speed Test', url: 'speedtest.bytefort.xyz', key: 'speedtest' },
-      { name: 'Vaultwarden', url: 'vault.bytefort.xyz', key: 'vault' },
+      { name: 'Sonarr', url: 'sonarr.bytefort.xyz', key: 'sonarr' },
+      { name: 'Radarr', url: 'radarr.bytefort.xyz', key: 'radarr' },
+      { name: 'Prowlarr', url: 'prowlarr.bytefort.xyz', key: 'prowlarr' },
+      { name: 'Bazarr', url: 'bazarr.bytefort.xyz', key: 'bazarr' },
+      { name: 'qBittorrent', url: 'qbit.bytefort.xyz', key: 'qbit' },
       { name: 'Home Assistant', url: 'homeassistant.bytefort.xyz', key: 'homeassistant' },
+      { name: 'Frigate', url: 'frigate.bytefort.xyz', key: 'frigate' },
+      { name: 'Checkmk', url: 'monitoring.bytefort.xyz', key: 'monitoring' },
+      { name: 'Wazuh', url: 'wazuh.bytefort.xyz', key: 'wazuh' },
+      { name: 'Portainer', url: 'portainer.bytefort.xyz', key: 'portainer' },
+      { name: 'NetBox', url: 'netbox.bytefort.xyz', key: 'netbox' },
+      { name: 'Proxmox Datacenter Manager', url: 'pdm.bytefort.xyz', key: 'pdm' },
+      { name: 'Fleet', url: 'fleet.bytefort.xyz', key: 'fleet' },
+      { name: 'Speed Test', url: 'speedtest.bytefort.xyz', key: 'speedtest' },
+      { name: 'Pi-hole', url: 'pihole.bytefort.xyz', key: 'pihole' },
+      { name: 'UniFi', url: 'unifi.bytefort.xyz', key: 'unifi' },
+      { name: 'n8n', url: 'n8n.bytefort.xyz', key: 'n8n' },
+      { name: 'code-server', url: 'code.bytefort.xyz', key: 'code' },
+      { name: 'GitLab', url: 'gitlab.bytefort.xyz', key: 'gitlab' },
     ];
 
     const checked = new Set(data.affectedServices || []);

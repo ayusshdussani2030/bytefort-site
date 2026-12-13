@@ -18,34 +18,36 @@ No build step, no bundler, no dependencies beyond Google Fonts. `/api/bf/mainten
 
 | File | Role |
 |------|------|
-| `index.html` | All dashboard markup: hero, services (`#services`), tech-stack marquee, hardware specs (`#specs`), about (`#about`), CTA, footer, maintenance dialog. SEO/Open Graph meta in `<head>`. |
-| `styles.css` | All styling. Design tokens in `:root` (change them there first). No preprocessor. |
-| `script.js` | Self-contained IIFEs: service data (`SERVICES`) + card rendering and filter, health check, historical uptime, scroll progress, mouse glow, navbar/mobile menu, hero particle canvas, scroll reveal, spec-card hover. Loaded with `defer`. |
-| `maintenance-notice.js` | Polls `/api/bf/maintenance/status` every 30 s and shows/hides the maintenance dialog (Escape or OK dismisses it until the next maintenance window). |
+| `index.html` | Markup only: top bar with status pill, hero (stats, maintenance notice, schedule line), `#services`, `#platform`, `#hardware`, footer, full-screen maintenance dialog. SEO/Open Graph meta in `<head>`. |
+| `styles.css` | All styling. Design tokens in `:root`. No preprocessor, no animation library. |
+| `script.js` | One IIFE: the service catalogue (`SERVICES`, `CATS`, `PLATFORM`), cards and filter chips, live status (`api.bytefort.xyz/metrics`, every 60 s), uptime (`/uptime`, every 5 min), maintenance (`/api/bf/maintenance/status`, every 30 s) with per-service countdowns, the schedule line and the full-screen notice. Everything is built with DOM methods, never `innerHTML` of remote data. |
+| `deployments/index.html` | The /deployments page (self-contained, see below). |
 | `_headers` | Security headers (CSP, nosniff, frame denial, referrer/permissions policy) for the static assets. |
-| `robots.txt`, `sitemap.xml` | Crawl rules (`/admin` and `/api/` disallowed) and the one-page sitemap. |
+| `robots.txt`, `sitemap.xml` | Crawl rules and the one-page sitemap. |
 | `.assetsignore` | Keeps docs, worker source and `.git` out of the published assets. Anything not listed here is public. |
 | `favicon.svg` | Dark rounded square with `bf` in cyan. |
 
+Rebuilt from scratch on 2026-12-13 (the old page hid most content behind scroll animations and only listed 8 services). `maintenance-notice.js` was folded into `script.js`.
+
 ## Services
 
-`SERVICES` at the top of `script.js` is the only list the dashboard renders; the count in the hero and in the typing line come from its length. The status API (`https://api.bytefort.xyz/metrics` and `/uptime`, the `bytefort-metrics` worker) is matched **by service name**, and services the page does not list are ignored, so a service retired from the page (Nginx Proxy Manager, December 2026) does not hold the status at "degraded". When adding or removing a service, also update `SERVICE_NAMES` in `maintenance-notice.js` and `maintenance/index.html`, the checkbox list in `admin/index.html`, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/`.
+`SERVICES` at the top of `script.js` is the catalogue: every Envoy vhost of the homelab. `key` is the subdomain and the maintenance key; `access` is `public` (open), `signin` (Authentik gate) or `lan` (Envoy refuses it from the internet; LAN/NetBird only); `probe` is the service's name in the status API, or `null` for LAN-only services, which the public status worker cannot reach. Gated services are probed at one path Authentik leaves open (homelab-config `guests/110-authentik/sso-health-paths.py`), never through the login redirect, which the worker counts as down.
 
-When the status API cannot be reached, the cards keep their last known state and the offline banner says so; they do not all flip to "offline".
+When adding or removing a service: `SERVICES` in `script.js`, `SERVICE_NAMES` in `maintenance/index.html`, the checkbox list in `admin/index.html`, the worker's `TARGETS` on branch `api` (if it is public) plus its health path in homelab-config, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should be redirected during maintenance.
 
-## Design system
+When the status API cannot be reached, the cards keep their last known state and a notice says so. "Public, online now" counts only services the API reports.
 
-Accents: `--cyan` (primary), `--green` (status), `--purple` (media), `--amber` (maintenance), `--danger` (offline). Category colours `--cat-media`, `--cat-infrastructure`, `--cat-network` drive each card through `data-cat`. Keep body text at `--text-mid` or `--text-dim` or brighter: `--text-faint` fails contrast on the dark background and is for decoration only.
+Uptime history was restarted on 2026-12-13 (worker snapshot v3): the earlier history counted Authentik-gated services as down and held the figure near 81%.
 
 ## Accessibility
 
-Skip link to `#main`, one `<main>` landmark, `:focus-visible` outline, decorative canvas/icons/marquee are `aria-hidden` (the marquee has an `sr-only` text copy), filter buttons use `aria-pressed`, status texts are polite live regions and are only rewritten when they change. `prefers-reduced-motion` stops the typing animation, particle canvas, marquee, mouse glow and reveal transitions.
+Skip link to `#main`, one `<main>` landmark, `:focus-visible` outline, filter chips use `aria-pressed`, the status pill and maintenance notice are polite live regions and text is only rewritten when it changes. No content is hidden behind scroll animations. `prefers-reduced-motion` turns off smooth scrolling and transitions.
 
 ## Headers and CSP
 
 Set in `_headers`. If you add an external script, font, image or fetch target, add its origin to the CSP there or the browser blocks it silently. `script-src` keeps `'unsafe-inline'` because Cloudflare injects inline scripts (bot challenge, Web Analytics) and the admin/maintenance pages use inline scripts. HSTS is set by Cloudflare itself. Responses the worker builds itself (`/admin`, the full-maintenance splash) may not get `_headers`, so those pages also carry a `noindex` meta tag.
 
-After a CSS/JS change Cloudflare may serve the old file from cache for a while; purge it in the Cloudflare dashboard if the change must show at once.
+The full-screen dialog uses `hidden` plus explicit `top/right/bottom/left` (no `inset`, no `backdrop-filter` on the overlay: Safari stacking bug and Cloudflare's minifier).
 
 ## Maintenance mode + admin panel
 
