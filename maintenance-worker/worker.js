@@ -197,6 +197,40 @@ async function handleRequest(req, env) {
       });
     }
 
+    // ── Deployments (bytefort.xyz/deployments) ──────────
+    // The homelab writes two snapshots (homelab-config cloudflare/deploy_status.py):
+    // deploy:public has no titles, step names, links or addresses; deploy:detail
+    // has them and is served only with the admin password. Answered before the
+    // maintenance gate so the page works while the site is in maintenance.
+    if (url.pathname === '/api/bf/deploys' || url.pathname === '/api/bf/deploys/detail') {
+      const detail = url.pathname.endsWith('/detail');
+      if (detail) {
+        if (!env.ADMIN_PASSWORD || getSecret(req) !== env.ADMIN_PASSWORD) {
+          const rateErr = checkRateLimit('deploys-detail-fail');
+          if (rateErr) return rateErr;
+          return json({ error: 'invalid-password' }, 401);
+        }
+      }
+      let snap = null;
+      try { snap = await kv.get(detail ? 'deploy:detail' : 'deploy:public', 'json'); } catch (e) {}
+      return json(
+        { snapshot: snap, serverTime: new Date().toISOString(), detail },
+        200,
+        { 'Cache-Control': 'no-store' }
+      );
+    }
+
+    if (url.pathname === '/deployments' || url.pathname === '/deployments/') {
+      try {
+        const res = await fetchAsset(env, req, '/deployments/index.html');
+        if (res.ok) {
+          const modified = new Response(res.body, res);
+          modified.headers.set('Cache-Control', 'no-store');
+          return modified;
+        }
+      } catch (e) {}
+    }
+
     // ── Serve admin panel ───────────────────────────────
     if (url.pathname === '/admin' || url.pathname === '/admin/') {
       try {

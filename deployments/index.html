@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>[bf].xyz — Deployments</title>
+  <meta name="description" content="Live status of homelab deployments." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --cyan: #67e8f9; --green: #4ade80; --amber: #fcd34d; --red: #f87171; --purple: #c4b5fd;
+      --bg: #05070b; --bg-2: #0c1018; --bg-3: #131a28; --bg-4: #1a2030;
+      --text: #e2e8f0; --text-mid: #94a3b8; --text-dim: #64748b;
+      --line: rgba(148,176,210,0.07); --line-mid: rgba(148,176,210,0.16);
+      --font: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); line-height: 1.5; min-height: 100vh; }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
+    .logo { font-family: var(--mono); font-weight: 600; color: var(--text); font-size: 1.1rem; }
+    .logo span { color: var(--cyan); }
+    .mono { font-family: var(--mono); }
+    .dim { color: var(--text-dim); }
+    .mid { color: var(--text-mid); }
+    h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.01em; }
+    h2 { font-size: 0.78rem; font-family: var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-mid); margin: 2.2rem 0 0.8rem; }
+    .card { background: var(--bg-2); border: 1px solid var(--line-mid); border-radius: 12px; padding: 1.1rem 1.2rem; }
+    .card + .card { margin-top: 0.8rem; }
+    .summary { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; }
+    .badge { margin-right: 0.4rem; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; padding: 0.3em 0.9em; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+    .s-running, .s-in_progress { color: var(--cyan); }
+    .s-queued, .s-waiting, .s-pending, .s-requested { color: var(--amber); }
+    .s-success { color: var(--green); }
+    .s-failure, .s-timed_out, .s-startup_failure { color: var(--red); }
+    .s-cancelled, .s-skipped, .s-neutral, .s-none, .s-idle { color: var(--text-dim); }
+    .big { font-size: 1.25rem; font-weight: 600; }
+    .meta { font-family: var(--mono); font-size: 0.78rem; color: var(--text-mid); }
+    .run-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
+    .run-title { font-weight: 600; }
+    .bar { height: 6px; background: var(--bg-4); border-radius: 999px; overflow: hidden; margin: 0.7rem 0 0.4rem; }
+    .bar > i { display: block; height: 100%; background: var(--cyan); border-radius: 999px; transition: width .6s ease; }
+    .bar.over > i { background: var(--amber); }
+    .bar.fail > i { background: var(--red); }
+    .bar.ok > i { background: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.8rem; font-size: 0.88rem; }
+    th { text-align: left; font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-dim); font-weight: 500; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--line-mid); }
+    td { padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    td.n { font-family: var(--mono); white-space: nowrap; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 0.5em; vertical-align: middle; }
+    .s-in_progress .dot, .s-running .dot { animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.3; } }
+    @media (prefers-reduced-motion: reduce) { .s-in_progress .dot, .s-running .dot { animation: none; } .bar > i { transition: none; } }
+    .mini { width: 90px; height: 4px; background: var(--bg-4); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 0.4rem; }
+    .mini > i { display: block; height: 100%; background: var(--cyan); }
+    .steps { font-family: var(--mono); font-size: 0.75rem; color: var(--text-mid); margin-top: 0.3rem; }
+    .fail-note { color: var(--red); font-family: var(--mono); font-size: 0.78rem; }
+    .empty { color: var(--text-dim); font-family: var(--mono); font-size: 0.85rem; }
+    .warn { border-color: rgba(252,211,77,.4); color: var(--amber); font-family: var(--mono); font-size: 0.82rem; }
+    .unlock { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    input[type=password] { background: var(--bg-3); color: var(--text); border: 1px solid var(--line-mid); border-radius: 8px; padding: 0.45rem 0.7rem; font-family: var(--mono); }
+    button { background: var(--bg-3); color: var(--cyan); border: 1px solid var(--line-mid); border-radius: 8px; padding: 0.45rem 0.9rem; font-family: var(--mono); cursor: pointer; }
+    button:hover { border-color: var(--cyan); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+    @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } .hide-sm { display: none; } }
+    details summary { cursor: pointer; color: var(--text-mid); font-family: var(--mono); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="logo" href="/"><span>[</span>bf<span>]</span>.xyz</a>
+    <div class="unlock" id="unlock">
+      <span class="meta" id="modeText">Public view</span>
+      <input type="password" id="pw" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" />
+      <button type="button" id="pwBtn">Show details</button>
+    </div>
+  </header>
+
+  <h1>Deployments</h1>
+  <p class="mid" style="margin-top:.3rem">What the homelab is deploying right now, with each step, how long it usually takes, and when it should finish.</p>
+
+  <div class="card summary" style="margin-top:1.4rem" id="summary">
+    <span class="badge s-idle" id="sumBadge">LOADING</span>
+    <div>
+      <div class="big" id="sumText">Reading status…</div>
+      <div class="meta" id="sumMeta"></div>
+    </div>
+  </div>
+  <div class="card warn" id="stale" hidden></div>
+
+  <h2>Running now</h2>
+  <div id="live"><div class="empty">Nothing is deploying.</div></div>
+
+  <div class="grid2">
+    <div>
+      <h2>Merged, deploying next</h2>
+      <div class="card" id="queued"><div class="empty">Nothing waiting.</div></div>
+    </div>
+    <div>
+      <h2>Open pull requests</h2>
+      <div class="card" id="open"><div class="empty">None.</div></div>
+    </div>
+  </div>
+
+  <h2>Recent deploys</h2>
+  <div class="card" id="history"><div class="empty">No recent deploys.</div></div>
+
+  <p class="meta" style="margin-top:2rem" id="footer"></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var SECRET_KEY = 'bf_admin_ok';           // same key as /admin, so one login covers both
+  var POLL_MS = 5000;
+  var STALE_ACTIVE_MS = 6 * 60 * 1000;      // the feed rewrites at least every 3 min while active
+  var snap = null, isDetail = false, clockSkew = 0;
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function now() { return Date.now() + clockSkew; }
+  function t(s) { return s ? new Date(s).getTime() : null; }
+  function dur(ms) {
+    if (ms === null || ms === undefined || isNaN(ms)) return '–';
+    var s = Math.max(0, Math.round(ms / 1000));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60); s = s % 60;
+    if (m < 60) return m + 'm ' + (s < 10 ? '0' : '') + s + 's';
+    var h = Math.floor(m / 60); m = m % 60;
+    return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+  }
+  function clock(s) {
+    if (!s) return '–';
+    return new Date(s).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  function ago(s) { return s ? dur(now() - t(s)) + ' ago' : '–'; }
+  function stateOf(x) {
+    if (x.status && x.status !== 'completed') return x.status;
+    return x.conclusion || x.status || 'none';
+  }
+  var LABEL = { in_progress: 'RUNNING', queued: 'QUEUED', waiting: 'WAITING', pending: 'PENDING', requested: 'QUEUED',
+    success: 'OK', failure: 'FAILED', cancelled: 'CANCELLED', skipped: 'SKIPPED', timed_out: 'TIMED OUT',
+    startup_failure: 'FAILED', running: 'RUNNING', none: 'NO CI', deploying: 'DEPLOYING', neutral: 'DONE' };
+  function badge(state) { return el('span', 'badge s-' + state, LABEL[state] || String(state).toUpperCase()); }
+  function dotText(state, text) {
+    var s = el('span', 's-' + state); s.appendChild(el('span', 'dot')); s.appendChild(document.createTextNode(text));
+    return s;
+  }
+  function prLink(p) {
+    if (isDetail && p.url) { var a = el('a', 'mono', '#' + p.number); a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; return a; }
+    return el('span', 'mono', '#' + p.number);
+  }
+  // A job's or run's progress: elapsed against its usual duration.
+  function progress(startedAt, typicalSec) {
+    if (!startedAt || !typicalSec) return null;
+    return (now() - t(startedAt)) / (typicalSec * 1000);
+  }
+  function etaText(x) {
+    if (x.status === 'completed') return '';
+    if (x.eta) {
+      var left = t(x.eta) - now();
+      return left > 0 ? 'ETA ' + clock(x.eta) + ' (~' + dur(left) + ' left)' : 'running over its usual time';
+    }
+    if (x.status === 'queued' || x.status === 'waiting' || x.status === 'pending') return 'waiting for a runner';
+    if (x.typicalSec && x.startedAt) return 'running over its usual time';
+    return 'no ETA yet';
+  }
+
+  function renderRun(r, live) {
+    var card = el('div', 'card');
+    var head = el('div', 'run-head');
+    var left = el('div');
+    var title = el('div', 'run-title');
+    title.appendChild(badge(stateOf(r)));
+    title.appendChild(document.createTextNode('  ' + r.workflow));
+    left.appendChild(title);
+    var m = el('div', 'meta');
+    var bits = [];
+    if (r.prs && r.prs.length) {
+      m.appendChild(document.createTextNode('PR '));
+      r.prs.forEach(function (p, i) { if (i) m.appendChild(document.createTextNode(', ')); m.appendChild(prLink(p)); });
+      m.appendChild(document.createTextNode(' · '));
+    }
+    bits.push('commit ' + (r.commit || '?'));
+    if (r.event && r.event !== 'push') bits.push(r.event.replace('_', ' '));
+    if (r.attempt > 1) bits.push('attempt ' + r.attempt);
+    bits.push('started ' + clock(r.startedAt));
+    m.appendChild(document.createTextNode(bits.join(' · ')));
+    left.appendChild(m);
+    if (isDetail && r.title) left.appendChild(el('div', 'mid', r.title));
+    head.appendChild(left);
+    var right = el('div', 'meta');
+    if (live) right.textContent = 'elapsed ' + dur(now() - t(r.startedAt)) + (etaText(r) ? ' · ' + etaText(r) : '');
+    else right.textContent = dur(t(r.updatedAt) - t(r.startedAt)) + ' · ' + ago(r.updatedAt);
+    if (isDetail && r.url) {
+      right.appendChild(document.createTextNode(' · '));
+      var a = el('a', null, 'GitHub'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; right.appendChild(a);
+    }
+    head.appendChild(right);
+    card.appendChild(head);
+
+    var jobs = r.jobs || [];
+    var done = jobs.filter(function (j) { return j.status === 'completed'; }).length;
+    if (live) {
+      var bar = el('div', 'bar');
+      var pct = jobs.length ? done / jobs.length : 0;
+      var i = el('i'); i.style.width = Math.max(3, Math.round(pct * 100)) + '%';
+      bar.appendChild(i);
+      card.appendChild(bar);
+      card.appendChild(el('div', 'meta', done + ' of ' + jobs.length + ' jobs finished'));
+    }
+    if (jobs.length && (live || stateOf(r) !== 'success')) {
+      var tbl = el('table');
+      var thead = el('tr');
+      ['Job', 'State', 'Time', 'Usual', ''].forEach(function (h, k) { var th = el('th', k === 3 ? 'hide-sm' : null, h); thead.appendChild(th); });
+      tbl.appendChild(thead);
+      jobs.forEach(function (j) {
+        var tr = el('tr');
+        var name = el('td');
+        name.appendChild(el('div', 'mono', j.name));
+        if (j.failedStep) name.appendChild(el('div', 'fail-note', 'failed at: ' + j.failedStep));
+        if (isDetail && j.steps && j.steps.length && j.status === 'in_progress') {
+          var cur = j.steps.filter(function (s) { return s.status === 'in_progress'; })[0];
+          var nDone = j.steps.filter(function (s) { return s.status === 'completed'; }).length;
+          if (cur) name.appendChild(el('div', 'steps', 'step ' + (nDone + 1) + '/' + j.steps.length + ': ' + cur.name));
+        }
+        tr.appendChild(name);
+        var st = el('td', 'n'); st.appendChild(dotText(stateOf(j), (LABEL[stateOf(j)] || stateOf(j)).toLowerCase())); tr.appendChild(st);
+        var tm = el('td', 'n');
+        if (j.status === 'completed' && j.startedAt) tm.textContent = dur(t(j.completedAt) - t(j.startedAt));
+        else if (j.status === 'in_progress' && j.startedAt) {
+          tm.textContent = dur(now() - t(j.startedAt));
+          var p = progress(j.startedAt, j.typicalSec);
+          if (p !== null) { var mb = el('span', 'mini'); var mi = el('i'); mi.style.width = Math.min(100, Math.round(p * 100)) + '%'; if (p > 1) mi.style.background = 'var(--amber)'; mb.appendChild(mi); tm.appendChild(mb); }
+        } else tm.textContent = '–';
+        tr.appendChild(tm);
+        tr.appendChild(el('td', 'n dim hide-sm', j.typicalSec ? dur(j.typicalSec * 1000) : '–'));
+        var et = el('td', 'n dim');
+        if (j.status === 'in_progress') et.textContent = j.eta ? (t(j.eta) > now() ? 'ETA ' + clock(j.eta) : 'over usual') : '';
+        else if (j.status === 'queued' || j.status === 'waiting') et.textContent = 'waiting';
+        if (isDetail && j.url && j.status !== 'queued') {
+          if (et.textContent) et.appendChild(document.createTextNode(' · '));
+          var a2 = el('a', null, 'log'); a2.href = j.url; a2.target = '_blank'; a2.rel = 'noopener'; et.appendChild(a2);
+        }
+        tr.appendChild(et);
+        tbl.appendChild(tr);
+      });
+      if (live) card.appendChild(tbl);
+      else { var d = el('details'); d.appendChild(el('summary', null, jobs.length + ' jobs')); d.appendChild(tbl); card.appendChild(d); }
+    }
+    return card;
+  }
+
+  function list(container, rows, emptyText, render) {
+    container.textContent = '';
+    if (!rows.length) { container.appendChild(el('div', 'empty', emptyText)); return; }
+    var tbl = el('table');
+    rows.forEach(function (x) { tbl.appendChild(render(x)); });
+    container.appendChild(tbl);
+  }
+
+  function render() {
+    if (!snap) {
+      $('sumBadge').className = 'badge s-none'; $('sumBadge').textContent = 'NO DATA';
+      $('sumText').textContent = 'No deployment status has been published yet.';
+      $('sumMeta').textContent = '';
+      return;
+    }
+    var runs = snap.runs || [];
+    var live = runs.filter(function (r) { return r.status !== 'completed'; });
+    var past = runs.filter(function (r) { return r.status === 'completed'; });
+    var prs = snap.prs || { open: [], queued: [] };
+    var waiting = (prs.queued || []).filter(function (q) { return q.state === 'waiting'; });
+
+    // Summary
+    var b = $('sumBadge'), txt = $('sumText'), meta = $('sumMeta');
+    if (live.length) {
+      var etas = live.map(function (r) { return t(r.eta); }).filter(Boolean);
+      var eta = etas.length ? Math.max.apply(null, etas) : null;
+      var jobs = 0, done = 0;
+      live.forEach(function (r) { jobs += r.jobs.length; done += r.jobs.filter(function (j) { return j.status === 'completed'; }).length; });
+      b.className = 'badge s-running'; b.textContent = 'DEPLOYING';
+      txt.textContent = live.length + (live.length === 1 ? ' deploy' : ' deploys') + ' running · ' + done + '/' + jobs + ' jobs done';
+      meta.textContent = eta && eta > now() ? 'Expected done ' + clock(new Date(eta).toISOString()) + ' (~' + dur(eta - now()) + ')' : 'No ETA yet';
+    } else if (waiting.length) {
+      b.className = 'badge s-waiting'; b.textContent = 'QUEUED';
+      txt.textContent = waiting.length + ' merged ' + (waiting.length === 1 ? 'change' : 'changes') + ' waiting to deploy';
+      meta.textContent = 'A deploy starts when a runner picks it up.';
+    } else {
+      var last = past[0];
+      var bad = last && last.conclusion !== 'success' && last.conclusion !== 'cancelled';
+      b.className = 'badge s-' + (bad ? 'failure' : 'success'); b.textContent = bad ? 'LAST DEPLOY FAILED' : 'ALL DEPLOYED';
+      txt.textContent = bad ? last.workflow + ' failed' : 'Nothing is deploying right now.';
+      meta.textContent = last ? 'Last deploy finished ' + ago(last.updatedAt) : '';
+    }
+
+    var stale = $('stale');
+    var age = now() - t(snap.generatedAt);
+    if (snap.active && age > STALE_ACTIVE_MS) {
+      stale.hidden = false;
+      stale.textContent = 'The status feed has not updated for ' + dur(age) + ', so what you see may be out of date.';
+    } else stale.hidden = true;
+
+    var liveBox = $('live'); liveBox.textContent = '';
+    if (!live.length) liveBox.appendChild(el('div', 'empty', 'Nothing is deploying.'));
+    live.forEach(function (r) { liveBox.appendChild(renderRun(r, true)); });
+
+    list($('queued'), prs.queued || [], 'Nothing waiting.', function (q) {
+      var tr = el('tr');
+      var a = el('td', 'n'); a.appendChild(prLink(q)); tr.appendChild(a);
+      tr.appendChild(el('td', null, isDetail && q.title ? q.title : 'commit ' + q.commit));
+      var s = el('td', 'n'); s.appendChild(dotText(q.state === 'deploying' ? 'running' : 'waiting', q.state)); tr.appendChild(s);
+      return tr;
+    });
+    list($('open'), prs.open || [], 'None.', function (p) {
+      var tr = el('tr');
+      var a = el('td', 'n'); a.appendChild(prLink(p)); tr.appendChild(a);
+      tr.appendChild(el('td', null, (isDetail && p.title ? p.title : '') + (p.draft ? ' (draft)' : '') + (p.deploys ? '' : (isDetail ? ' · no deploy' : 'no deploy needed'))));
+      var s = el('td', 'n'); var st = p.ci === 'running' ? 'running' : p.ci; s.appendChild(dotText(st, 'CI ' + (LABEL[st] || st).toLowerCase())); tr.appendChild(s);
+      return tr;
+    });
+
+    var hist = $('history'); hist.textContent = '';
+    if (!past.length) hist.appendChild(el('div', 'empty', 'No recent deploys.'));
+    past.forEach(function (r) { var c = renderRun(r, false); c.className = ''; c.style.padding = '.6rem 0'; c.style.borderBottom = '1px solid var(--line)'; hist.appendChild(c); });
+
+    $('footer').textContent = 'Status from ' + ago(snap.generatedAt) + (isDetail ? ' · detailed view' : ' · public view: titles, step names and links are hidden') + ' · refreshes every 5 s';
+  }
+
+  function secret() { try { return localStorage.getItem(SECRET_KEY) || ''; } catch (e) { return ''; } }
+
+  function load() {
+    var s = secret();
+    var url = s ? '/api/bf/deploys/detail' : '/api/bf/deploys';
+    var opts = { cache: 'no-store', headers: s ? { 'X-BF-Secret': s } : {} };
+    fetch(url, opts).then(function (res) {
+      if (res.status === 401 && s) { try { localStorage.removeItem(SECRET_KEY); } catch (e) {} setMode(); return load(); }
+      return res.json().then(function (d) {
+        if (d.serverTime) clockSkew = new Date(d.serverTime).getTime() - Date.now();
+        snap = d.snapshot; isDetail = !!d.detail; setMode(); render();
+      });
+    }).catch(function () {
+      $('footer').textContent = 'Could not reach bytefort.xyz; retrying.';
+    });
+  }
+
+  function setMode() {
+    var on = !!secret();
+    $('modeText').textContent = on ? 'Detailed view' : 'Public view';
+    $('pw').hidden = on;
+    $('pwBtn').textContent = on ? 'Hide details' : 'Show details';
+  }
+
+  $('pwBtn').addEventListener('click', function () {
+    if (secret()) { try { localStorage.removeItem(SECRET_KEY); } catch (e) {} setMode(); load(); return; }
+    var pw = $('pw').value;
+    if (!pw) { $('pw').focus(); return; }
+    fetch('/api/bf/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (x.ok && x.d.token) { try { localStorage.setItem(SECRET_KEY, x.d.token); } catch (e) {} $('pw').value = ''; setMode(); load(); }
+        else { $('modeText').textContent = x.d.error === 'rate-limited' ? 'Too many tries, wait a minute' : 'Wrong password'; }
+      });
+  });
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pwBtn').click(); });
+
+  setMode();
+  load();
+  setInterval(load, POLL_MS);
+  setInterval(function () { if (snap) render(); }, 1000);
+})();
+</script>
+</body>
+</html>

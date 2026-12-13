@@ -67,3 +67,12 @@ Admin API routes (all under `/api/bf`, `X-BF-Secret` header required except `log
 **Weekly scheduled maintenance** (homelab rolling reboots, Sundays 00:30 IST) is driven from the homelab, not from here: `cloudflare/bytefort_maint_sync.py` in homelab-config writes KV key `maintenance:schedule` (`{nextStart, nextEnd, summary}`) and, while the window runs, sets `maintenance:state` to partial maintenance with no affected services and `activatedBy: "homelab-maint"` (so subdomains keep working). `/api/bf/maintenance/status` returns these as `schedule` and `scheduled`; the services section shows the next window, and during it down services read "maintenance" and the nav reads MAINTENANCE. The sync never touches maintenance that the admin panel turned on.
 
 Partial maintenance lets specific services through via `state.targetServices === 'partial'`: the worker matches the request's **subdomain** (`SUBDOMAIN_SERVICE_MAP` in `worker.js`, e.g. `jellyfin.bytefort.xyz` → `jellyfin`) against `state.affectedServices` — not the URL path, since services live on subdomains. Full maintenance blocks everything except `/admin`.
+
+## Deployments page (`/deployments`)
+
+Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes answered before the maintenance gate, so it works during maintenance.
+
+- `GET /api/bf/deploys` — public snapshot from KV `deploy:public` (workflow/job names, states, timings, ETAs, PR numbers; no titles, step names, links or addresses).
+- `GET /api/bf/deploys/detail` — KV `deploy:detail` (adds PR titles, current/failing step, GitHub links); needs `X-BF-Secret` = admin password. The page reuses `/admin`'s `localStorage` key `bf_admin_ok`, so one login covers both.
+- Both keys are written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it polls GitHub every 20 s while anything runs and writes only on change (+3 min heartbeat). The page flags the feed stale if `active` and older than 6 min.
+- A rebuild of the site only needs to keep the two routes, the two KV keys and the page (or render the same JSON).
