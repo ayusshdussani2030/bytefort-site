@@ -408,3 +408,28 @@ test('home-only services come from the inside feed and go unknown when it is sta
   assert.equal(hist.services.find((x) => x.name === 'Sonarr').source, 'inside');
   assert.ok(hist.incidents.some((i) => i.kind === 'outage' && i.services.some((e) => e.name === 'Sonarr')));
 });
+
+test('whole homelab down: cloud probes show the outage, inside services go unknown, never up', async (t) => {
+  const h = harness(t);
+  h.other.inside = JSON.stringify({ at: new Date(start).toISOString(), services: { Sonarr: { status: 'online', latency: 4 } } });
+  await h.run();
+  // The homelab drops off the internet: every probe fails (Cloudflare 522 or no answer)
+  // and the inside feed stops being refreshed.
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('network connection lost'); });
+  h.at(0.25); await h.run();
+  h.at(1); await h.run();
+  const m = await (await worker.fetch(new Request('https://example.test/metrics'), h.env)).json();
+  const pub = m.services.filter((s) => s.source === 'internet');
+  const lan = m.services.filter((s) => s.source === 'inside');
+  assert.ok(pub.length >= 10 && pub.every((s) => s.status === 'offline'));
+  assert.ok(lan.length === 10 && lan.every((s) => s.status === 'unknown' && !s.healthy));
+  assert.equal(m.status, 'degraded');
+  assert.equal(m.overallUptime, 0);
+  const hist = await h.history();
+  const out = hist.incidents.find((i) => i.kind === 'outage' && !i.end);
+  assert.ok(out && out.services.length === pub.length);
+  assert.ok(hist.days['2026-09-17'].Authentik[1] >= 0.7 * hour);  // counted as downtime
+  assert.equal(hist.services.find((s) => s.name === 'Sonarr').status, 'unknown');
+  const up = await h.uptime();
+  assert.equal(Math.round(up.services.find((s) => s.name === 'Sonarr').uptimePct), 100);
+});
