@@ -115,7 +115,7 @@
   function renderHero() {
     var box = $('heroBlades');
     if (!box) return;
-    SERVICES.filter(function (s) { return s.probe; }).forEach(function (s) {
+    SERVICES.filter(function (s) { return s.probe && s.access !== 'lan'; }).forEach(function (s) {
       var b = el('div', 'blade');
       var led = el('span', 'led');
       led.setAttribute('aria-hidden', 'true');
@@ -316,6 +316,7 @@
       else if (s.probe) {
         if (v === 'online') { kind = 'on'; word = 'online'; }
         else if (v === 'offline') { kind = 'down'; word = 'down'; }
+        else if (s.access === 'lan' && state.metricsOk) { kind = ''; word = 'no reading'; }
         else { kind = ''; word = 'checking'; }
       } else { kind = 'home'; word = 'home only'; }
       if (s.probe) {
@@ -332,7 +333,9 @@
       if (kind === 'wait') { u.note.hidden = false; setText(u.note, untilShort(maint[s.key])); }
       else u.note.hidden = true;
       var pct = s.probe ? state.uptime[s.probe] : null;
-      setText(u.sub, typeof pct === 'number' ? pctText(pct) + '% up' : (s.probe ? '' : 'LAN / NetBird'));
+      var subText = typeof pct === 'number' ? pctText(pct) + '% up' : '';
+      if (s.access === 'lan') subText = !v && state.metricsOk ? 'inside check stale' : subText ? subText + ' · from inside' : 'checked from inside';
+      setText(u.sub, subText);
     });
 
     // Only services the status API reports count; a probe not reported yet is not "down".
@@ -505,10 +508,13 @@
     return getJSON(METRICS_URL, 12000).then(function (d) {
       var next = {}, lat = {}, sum = 0, n = 0;
       (d.services || []).forEach(function (s) {
-        if (s && s.name) next[s.name] = s.status === 'online' || s.status === 'maintenance' ? s.status : 'offline';
-        if (s && s.name && typeof s.latency === 'number') {
+        // 'unknown' (the inside feed is stale) is no reading, not down.
+        if (!s || !s.name || s.status === 'unknown') return;
+        next[s.name] = s.status === 'online' || s.status === 'maintenance' ? s.status : 'offline';
+        if (typeof s.latency === 'number') {
           lat[s.name] = s.latency;
-          if (s.status === 'online') { sum += s.latency; n++; }
+          // The sparkline is the internet round-trip; inside checks are LAN-fast.
+          if (s.status === 'online' && s.source !== 'inside') { sum += s.latency; n++; }
         }
       });
       state.metrics = next;
