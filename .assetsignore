@@ -10,3 +10,7 @@ WEBSITE_INFO.txt
 wrangler.toml
 .github
 node_modules
+src
+build.sh
+package.json
+package-lock.json
