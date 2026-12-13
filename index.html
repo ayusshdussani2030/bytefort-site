@@ -10,6 +10,7 @@
   <meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)" />
   <meta name="color-scheme" content="light dark" />
   <script>/* theme before first paint: saved choice, else the system setting */try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script>/* 3D rack likely: hide the flat rack while it loads so it never flashes */try{var c=document.createElement('canvas'),g=window.ResizeObserver&&(!(navigator.connection&&navigator.connection.saveData)||/[?&]3d=1/.test(location.search))&&c.getContext('webgl2');if(g){document.documentElement.classList.add('want3d');var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}}catch(e){}</script>
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bytefort.xyz" />

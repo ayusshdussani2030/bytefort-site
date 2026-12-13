@@ -347,7 +347,7 @@ export function mount(fig, opt) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12 / LIGHT;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !opt.lite;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setClearColor(0x000000, 0);
 
@@ -839,16 +839,21 @@ export function mount(fig, opt) {
   // ── Post-processing ────────────────────────────────────────────────────
   // The renderer's own antialias only covers the default framebuffer; the composer
   // renders into its own target, so that target needs MSAA or every edge stair-steps.
-  const msaa = Math.min(8, renderer.capabilities.maxSamples || 4);
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: msaa }));
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.65, 0.35, 1.3);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-  // SMAA mops up what MSAA leaves on thin rails and cable edges at 1x screens.
-  const smaa = new SMAAPass();
-  smaa.enabled = (window.devicePixelRatio || 1) < 1.5;
-  composer.addPass(smaa);
+  // Lite mode (a GPU that choked on the full pipeline): no composer, no bloom, the
+  // renderer's own MSAA straight to the screen.
+  let composer = null, bloom = { enabled: false, resolution: new THREE.Vector2() };
+  if (!opt.lite) {
+    const msaa = Math.min(8, renderer.capabilities.maxSamples || 4);
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: msaa }));
+    composer.addPass(new RenderPass(scene, camera));
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.65, 0.35, 1.3);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    // SMAA mops up what MSAA leaves on thin rails and cable edges at 1x screens.
+    const smaa = new SMAAPass();
+    smaa.enabled = (window.devicePixelRatio || 1) < 1.5;
+    composer.addPass(smaa);
+  }
 
   // ── Theme ──────────────────────────────────────────────────────────────
   function applyTheme() {
@@ -871,7 +876,7 @@ export function mount(fig, opt) {
     const r = stage.getBoundingClientRect();
     W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
     renderer.setSize(W, H, false);
-    composer.setSize(W, H);
+    if (composer) composer.setSize(W, H);
     bloom.resolution.set(W / 2, H / 2);
     camera.aspect = W / H; camera.updateProjectionMatrix();
     baseR = fitRadius(camera.aspect);
@@ -999,12 +1004,24 @@ export function mount(fig, opt) {
     }
     if (reduced) running = false;
     if (reduced && !needsRender) return;
-    composer.render(dt);
+    if (composer) composer.render(dt); else renderer.render(scene, camera);
     needsRender = false;
   }
 
+  canvasEl.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    running = false; cancelAnimationFrame(raf);
+    stage.remove(); fig.classList.remove('is-3d');
+    if (opt.onLost) opt.onLost();
+  });
+
   applyTheme();
   resize();
+  // A broken pipeline must not leave a blank stage: render once, and if WebGL
+  // reports an error, undo and let the page try lite mode or keep the HTML rack.
+  if (composer) composer.render(0); else renderer.render(scene, camera);
+  const err = renderer.getContext().getError();
+  if (err && !opt.lite) { renderer.dispose(); stage.remove(); throw new Error('WebGL error 0x' + err.toString(16) + ' on first frame'); }
   fig.classList.add('is-3d');
   kick();
   if (reduced) { const r = () => { needsRender = true; kick(); }; window.addEventListener('resize', r); }
