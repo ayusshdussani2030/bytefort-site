@@ -87,6 +87,9 @@
     if (m) return m + 'm ' + pad(s) + 's';
     return s + 's';
   }
+  // The homelab's maintenance tooling names services by their Envoy vhost; two differ from the subdomain.
+  var ALIAS = { qbittorrent: 'qbit', 'code-server': 'code' };
+  function canon(k) { return has(ALIAS, k) ? ALIAS[k] : k; }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function byKey(key) { for (var i = 0; i < SERVICES.length; i++) if (SERVICES[i].key === key) return SERVICES[i]; return null; }
   function nameOf(key) { var s = byKey(key); return s ? s.name : key; }
@@ -201,7 +204,7 @@
     }
     var keys = (m.affectedServices || []).slice();
     Object.keys(svcTimes).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
-    keys.forEach(function (k) { out[k] = svcTimes[k] ? Date.parse(svcTimes[k]) : restore; });
+    keys.forEach(function (k) { out[canon(k)] = svcTimes[k] ? Date.parse(svcTimes[k]) : restore; });
     return withProbeMaintenance(out);
   }
 
@@ -366,7 +369,7 @@
     var affected = m.affectedServices || [];
     var svcTimes = m.services || {};
     var full = m.targetServices !== 'partial';
-    var fromAffected = redirectedFrom && (full || affected.indexOf(redirectedFrom) !== -1 || svcTimes[redirectedFrom]);
+    var fromAffected = redirectedFrom && (full || affected.map(canon).indexOf(canon(redirectedFrom)) !== -1 || svcTimes[redirectedFrom]);
     if (!full && !fromAffected) { hideOverlay(); return; }
     if (dismissedFor && dismissedFor === m.activatedAt) return;
     var svc = fromAffected ? byKey(redirectedFrom) : null;
