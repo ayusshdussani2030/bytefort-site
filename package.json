@@ -1,0 +1,7 @@
+{
+  "name": "bytefort-site",
+  "private": true,
+  "description": "Only used to build rack3d.js (the 3D hero). The site itself has no build step.",
+  "scripts": { "build": "./build.sh" },
+  "devDependencies": { "esbuild": "0.28.2", "three": "0.187.0" }
+}

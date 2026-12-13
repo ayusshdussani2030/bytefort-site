@@ -145,7 +145,39 @@
         setText(b.ms, v === 'online' ? lat + 'ms' : v === 'maintenance' ? 'maint' : 'down');
       }
     });
+    feed3d();
   }
+  // The real-time 3D rack (rack3d.js) replaces the HTML rack where WebGL works.
+  var hero3d = null, sent3d = {};
+  function feed3d() {
+    if (!hero3d || (sent3d.m === state.metrics && sent3d.u === state.uptime)) return;
+    sent3d = { m: state.metrics, u: state.uptime };
+    hero3d.update({ metrics: state.metrics || {}, latency: state.latency || {}, uptime: state.uptime || {} });
+  }
+  function boot3d() {
+    var fig = $('heroRack');
+    if (!fig || !window.ResizeObserver || !window.IntersectionObserver) return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    try { if (!document.createElement('canvas').getContext('webgl2')) return; } catch (e) { return; }
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 12px "IBM Plex Mono"'), document.fonts.load('600 12px "IBM Plex Mono"')]).catch(function () {}) : Promise.resolve();
+    Promise.all([import('/rack3d.js'), fonts]).then(function (r) {
+      hero3d = r[0].mount(fig, {
+        services: SERVICES,
+        reduced: reduced,
+        onPick: function (key) {
+          var u = units[key];
+          if (!u) return;
+          u.root.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+          u.root.classList.add('ping');
+          setTimeout(function () { u.root.classList.remove('ping'); }, 1600);
+        }
+      });
+      sent3d = {};
+      feed3d();
+    }).catch(function (e) { if (window.console) console.warn('3D rack off: ' + (e && e.message)); });
+  }
+
   function tickClock() { setText($('heroClock'), istTime(new Date()) + ' IST'); }
   // Sparkline: the average probe round-trip of each check this browser has seen (last 40).
   function drawSpark() {
@@ -521,6 +553,7 @@
 
   // ── Start ──────────────────────────────────────────────────
   renderRack();
+  if (document.readyState === 'complete') boot3d(); else window.addEventListener('load', boot3d);
   paint();
   loadMaint();
   loadMetrics();

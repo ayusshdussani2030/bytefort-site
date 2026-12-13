@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npx serve -p 3000 .
 ```
 
-No build step, no bundler, no dependencies beyond Google Fonts. `/api/bf/maintenance/status` only exists behind the worker, so locally the maintenance notice stays hidden.
+No build step for the site itself. The one exception is the 3D hero: `./build.sh` bundles `src/rack3d.js` with three.js into `rack3d.js` (commit the output). `/api/bf/maintenance/status` only exists behind the worker, so locally the maintenance notice stays hidden.
 
 ## Files
 
@@ -23,6 +23,7 @@ No build step, no bundler, no dependencies beyond Google Fonts. `/api/bf/mainten
 | `shell.js` | Shared by every page: theme toggle (localStorage `bf_theme`), header `.scrolled`, scroll reveals (`[data-reveal]`), inertial wheel scroll on fine pointers, and the status lamp on inner pages (`a.lamp`). Everything motion-related is off under reduced motion. |
 | `catalog.js` | `window.BF_CATALOG = {SERVICES, CATS}`: the service catalogue used by the homepage, /status and /admin. |
 | `script.js` | Homepage logic: cards, filter chips, live status (`api.bytefort.xyz/metrics`, 60 s), uptime, maintenance (30 s), hero rack blades + sparkline (round-trip history in localStorage `bf_rtt`), cursor tilt. DOM methods only, never `innerHTML` of remote data. |
+| `rack3d.js` (built), `src/rack3d.js`, `build.sh`, `package.json` | The real-time 3D rack in the hero (three.js 0.187, bundled by esbuild; run `./build.sh` after editing `src/rack3d.js` and commit both). It models the actual cabinet: patch panel, Enterasys, Dell PC8024F, OPNsense, pve/pve2 (R720), TrueNAS (R720xd), PDU. Each public service is a drive caddy (`HOME` maps services to hosts); its LEDs come from `/metrics` via `feed3d()` in script.js. Loaded only with WebGL2 and without Save-Data; reduced motion renders still frames; the HTML rack stays as the fallback. `src/`, `build.sh`, `package*.json` are in `.assetsignore`. |
 | `status/index.html`, `status/status.js` | bytefort.xyz/status: banner, components grouped like the homepage, per-day (or per-month) uptime bars from `api.bytefort.xyz/history` with tooltips, incident log (auto incidents + admin notes), feeds. Planned maintenance never counts as downtime. |
 | `deployments/index.html` | /deployments, uses the shared shell (see below). |
 | `admin/index.html` | /admin: maintenance controls + "Status notes" editor (incidents shown on /status). |

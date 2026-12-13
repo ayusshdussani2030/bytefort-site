@@ -494,3 +494,30 @@ p { text-wrap: pretty; }
 }
 .kicker { align-items: baseline; }
 .kicker::before { flex: none; transform: translateY(-.3em); }
+
+/* ── The real-time 3D rack (rack3d.js). The HTML rack above is the fallback. ── */
+.r3-stage { display: none; }
+.hero-rack.is-3d { perspective: none; }
+.is-3d .r3-stage { display: block; position: relative; height: clamp(460px, 76vh, 740px); margin: -36px -24px 0 -48px; }
+.r3-canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 6%, #000 86%, transparent); mask-image: linear-gradient(180deg, transparent 0, #000 6%, #000 86%, transparent); }
+.is-3d .hr-body { transform: none !important; margin: -18px 8px 0; padding: 10px 14px; border-radius: 12px; box-shadow: 1px 1px 0 #3a362d inset, 7px 9px 0 -2px var(--orange); }
+.is-3d .hr-body::before, .is-3d .hr-body::after, .is-3d .hr-blades, .is-3d .hr-top { display: none; }
+.is-3d .hr-spark { margin-top: 8px; }
+.r3-card {
+  position: absolute; left: 0; top: 0; z-index: 2; width: 218px; display: grid; gap: 3px;
+  padding: 10px 12px 11px; border-radius: 10px; border: 2px solid #000; pointer-events: none;
+  background: linear-gradient(180deg, #24211b, #14120f); color: #f1ebdd; font-family: var(--mono); font-size: .72rem; line-height: 1.35;
+  box-shadow: 1px 1px 0 #3a362d inset, 6px 7px 0 -1px var(--orange); will-change: transform;
+}
+.r3-card strong { font-family: var(--display); font-size: 1.2rem; letter-spacing: -.02em; line-height: 1.1; }
+.r3-k { color: #8d8676; text-transform: uppercase; letter-spacing: .1em; font-size: .6rem; }
+.r3-s { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+.r3-s::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 calc(10px * var(--glow) + 2px) currentColor; }
+.r3-s.ok { color: #7dffad; } .r3-s.wait { color: #ffd166; } .r3-s.bad { color: #ff6b7d; }
+.r3-m { color: #d4cdbd; }
+.r3-hint { position: absolute; left: 56px; top: 30px; margin: 0; white-space: nowrap; font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); transition: opacity .8s; pointer-events: none; }
+.r3-hint.gone { opacity: 0; }
+.unit.ping { outline: 3px solid var(--orange); outline-offset: 3px; transition: outline-color 1.4s; }
+@media (max-width: 900px) {
+  .is-3d .r3-stage { height: clamp(420px, 62vh, 560px); margin: -10px -12px 0; }
+}
