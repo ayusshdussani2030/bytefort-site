@@ -13,12 +13,22 @@ const TARGETS = [
   { name: 'Jellyseerr', url: 'https://seerr.bytefort.xyz/api/v1/status', timeout: 5000, type: 'http' },
   { name: 'Speed Test', url: 'https://speedtest.bytefort.xyz/assets/images/icons/favicon.ico', timeout: 5000, type: 'http' },
   { name: 'Vaultwarden', url: 'https://vault.bytefort.xyz', timeout: 5000, type: 'http' },
+  // Authentik-gated services: each probe path is opened in Authentik (homelab-config
+  // guests/110-authentik/sso-health-paths.py). A static file, or an API path that the
+  // app itself answers with 401 (expect), so nothing private is exposed.
+  { name: 'Checkmk', url: 'https://monitoring.bytefort.xyz/cmk/check_mk/themes/facelift/images/favicon.ico', timeout: 5000, type: 'http' },
+  { name: 'Wazuh', url: 'https://wazuh.bytefort.xyz/ui/favicons/favicon.ico', timeout: 5000, type: 'http' },
+  { name: 'Portainer', url: 'https://portainer.bytefort.xyz/api/system/version', timeout: 5000, type: 'http', expect: [401] },
+  { name: 'NetBox', url: 'https://netbox.bytefort.xyz/static/netbox.ico', timeout: 5000, type: 'http' },
+  { name: 'Frigate', url: 'https://frigate.bytefort.xyz/api/version', timeout: 5000, type: 'http', expect: [401] },
+  { name: 'code-server', url: 'https://code.bytefort.xyz/_static/src/browser/media/favicon.ico', timeout: 5000, type: 'http' },
+  { name: 'n8n', url: 'https://n8n.bytefort.xyz/healthz', timeout: 5000, type: 'http' },
 ];
 
 const AUTH_GATE = 'outpost.goauthentik.io';
 const STATUS_KEY = 'status';
 
-async function pingHost(host, timeout) {
+async function pingHost(host, timeout, expect = []) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
 
@@ -36,7 +46,8 @@ async function pingHost(host, timeout) {
 
     const location = response.headers.get('location') || '';
     if (location.includes(AUTH_GATE)) return false;
-    return response.status >= 200 && response.status < 400;
+    // An app's own 401 (not the Authentik gate, handled above) proves it answers.
+    return (response.status >= 200 && response.status < 400) || expect.includes(response.status);
   } catch (error) {
     return false;
   } finally {
@@ -46,9 +57,10 @@ async function pingHost(host, timeout) {
 
 async function checkTarget(target) {
   const start = Date.now();
-  const healthy = await pingHost(target.url, target.timeout);
+  const healthy = await pingHost(target.url, target.timeout, target.expect);
+  const { expect, ...shown } = target;
   return {
-    ...target,
+    ...shown,
     healthy,
     latency: Date.now() - start,
     status: healthy ? 'online' : 'offline',
@@ -83,21 +95,32 @@ function timestampMs(value) {
   return typeof value === 'string' ? Date.parse(value) : NaN;
 }
 
+// Version 3 (2026-12-13): uptime restarted from zero. Version 2 history counted
+// Authentik-gated services as down (their probes hit the login redirect), which held
+// the dashboard near 81%. A target added later starts its own history on the next
+// run instead of resetting everybody else's.
+const SNAPSHOT_VERSION = 3;
+
+function validAccounting(snapshot, name, checkpoint) {
+  const status = snapshot.services?.[name];
+  const accounting = snapshot.accounting?.[name];
+  const start = timestampMs(accounting?.trackingStart);
+  const since = timestampMs(accounting?.statusSince);
+  return (status === 'online' || status === 'offline')
+    && Number.isFinite(start) && start <= checkpoint
+    && Number.isFinite(since) && since >= start && since <= checkpoint
+    && Number.isFinite(accounting?.totalUptimeMs)
+    && accounting.totalUptimeMs >= 0 && accounting.totalUptimeMs <= checkpoint - start;
+}
+
 function validSnapshot(snapshot, now) {
-  if (snapshot?.version !== 2) return false;
+  if (snapshot?.version !== SNAPSHOT_VERSION) return false;
   const checkpoint = timestampMs(snapshot.checkedAt);
   if (!Number.isFinite(checkpoint) || checkpoint > now) return false;
-  return TARGETS.every(({ name }) => {
-    const status = snapshot.services?.[name];
-    const accounting = snapshot.accounting?.[name];
-    const start = timestampMs(accounting?.trackingStart);
-    const since = timestampMs(accounting?.statusSince);
-    return (status === 'online' || status === 'offline')
-      && Number.isFinite(start) && start <= checkpoint
-      && Number.isFinite(since) && since >= start && since <= checkpoint
-      && Number.isFinite(accounting?.totalUptimeMs)
-      && accounting.totalUptimeMs >= 0 && accounting.totalUptimeMs <= checkpoint - start;
-  });
+  if (!snapshot.services || typeof snapshot.services !== 'object') return false;
+  // Every service it records must be consistent; services it lacks are simply new.
+  const names = Object.keys(snapshot.services);
+  return names.length > 0 && names.every((name) => validAccounting(snapshot, name, checkpoint));
 }
 
 function statusSnapshot(healthData, previous) {
@@ -107,8 +130,8 @@ function statusSnapshot(healthData, previous) {
   const elapsed = previous ? now - timestampMs(previous.checkedAt) : 0;
   for (const service of healthData.services) {
     services[service.name] = service.status;
-    const prior = previous?.accounting[service.name];
-    const priorStatus = previous?.services[service.name];
+    const prior = previous?.accounting?.[service.name];
+    const priorStatus = prior ? previous.services[service.name] : undefined;
     accounting[service.name] = {
       trackingStart: prior?.trackingStart || healthData.timestamp,
       statusSince: prior && priorStatus === service.status ? prior.statusSince : healthData.timestamp,
@@ -116,7 +139,7 @@ function statusSnapshot(healthData, previous) {
     };
   }
   return {
-    version: 2,
+    version: SNAPSHOT_VERSION,
     checkedAt: healthData.timestamp,
     services,
     accounting,
@@ -164,8 +187,8 @@ function uptimeResponse(snapshot) {
   const checkedAt = hasSnapshot ? snapshot.checkedAt : null;
   const elapsed = hasSnapshot ? now - timestampMs(checkedAt) : 0;
   const services = TARGETS.map((target) => {
-    const status = hasSnapshot ? snapshot.services[target.name] : 'unknown';
-    const accounting = hasSnapshot ? snapshot.accounting[target.name] : null;
+    const accounting = hasSnapshot ? snapshot.accounting[target.name] || null : null;
+    const status = accounting ? snapshot.services[target.name] : 'unknown';
     const online = status === 'online';
     const observationMs = accounting ? now - timestampMs(accounting.trackingStart) : 0;
     // Assume the last recorded state continues; reads never persist elapsed time.
@@ -189,17 +212,16 @@ function uptimeResponse(snapshot) {
   const overallUptime = observed.length
     ? observed.reduce((sum, service) => sum + service.uptimePct, 0) / observed.length
     : null;
-  const trackingStartedAt = hasSnapshot
-    ? new Date(Math.min(...services.map((service) => timestampMs(service.trackingStart)))).toISOString()
-    : null;
+  const starts = services.map((service) => timestampMs(service.trackingStart)).filter(Number.isFinite);
+  const trackingStartedAt = starts.length ? new Date(Math.min(...starts)).toISOString() : null;
 
   return {
     services,
     timestamp: new Date(now).toISOString(),
     estimation: 'last-recorded-state',
     trackingStartedAt,
-    trackingDays: hasSnapshot ? (now - timestampMs(trackingStartedAt)) / 86400000 : null,
-    trackedServices: hasSnapshot ? services.length : 0,
+    trackingDays: trackingStartedAt ? (now - timestampMs(trackingStartedAt)) / 86400000 : null,
+    trackedServices: services.filter((service) => service.trackingStart).length,
     overallUptime,
   };
 }

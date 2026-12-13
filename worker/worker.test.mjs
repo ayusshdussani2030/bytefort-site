@@ -32,6 +32,7 @@ function harness(t, initial = null) {
     get reads() { return reads; },
     get writes() { return writes; },
     get record() { return record; },
+    setRecord(value) { record = value; },
     at(hours) { t.mock.timers.setTime(start + hours * hour); },
     async run() {
       let pending;
@@ -73,7 +74,7 @@ test('writes only initialization and flips; retains downtime and independent ser
   assert.equal(jellyfin.uptimePct, 24 / 30 * 100);
   assert.equal(jellyfin.downtimeStart, new Date(start + 24 * hour).toISOString());
 
-  h.offline.add('https://speedtest.bytefort.xyz');
+  h.offline.add('https://speedtest.bytefort.xyz/assets/images/icons/favicon.ico');
   await h.run();
   assert.equal(h.writes, 3);
   data = await h.uptime();
@@ -141,6 +142,54 @@ test('legacy and invalid snapshots are unknown until one initialization write', 
     assert.equal(writes, 1);
     assert.equal(JSON.parse(stored).accounting.Jellyfin.trackingStart, new Date(start).toISOString());
   }
+});
+
+test('a v2 record restarts history once (the old gated-probe downtime is dropped)', async (t) => {
+  const h = harness(t);
+  await h.run();
+  const v2 = JSON.parse(h.record);
+  v2.version = 2;
+  const h2 = h;
+  h2.setRecord(JSON.stringify(v2));
+  assert.equal((await h2.uptime()).trackedServices, 0);
+  await h2.run();
+  assert.equal(JSON.parse(h2.record).version, 3);
+});
+
+test('a target new to the record starts its own history without resetting the others', async (t) => {
+  const h = harness(t);
+  await h.run();
+  const record = JSON.parse(h.record);
+  delete record.services.Portainer;
+  delete record.accounting.Portainer;
+  const h2 = h;
+  h2.setRecord(JSON.stringify(record));
+  const base = h2.writes;
+  h2.at(10);
+  let data = await h2.uptime();
+  assert.equal(data.services.find((s) => s.name === 'Portainer').lastStatus, 'unknown');
+  assert.equal(data.services.find((s) => s.name === 'Jellyfin').uptimePct, 100);
+  await h2.run();
+  assert.equal(h2.writes, base + 1);
+  data = await h2.uptime();
+  assert.equal(data.services.find((s) => s.name === 'Portainer').trackingStart, new Date(start + 10 * hour).toISOString());
+  assert.equal(data.services.find((s) => s.name === 'Jellyfin').trackingStart, new Date(start).toISOString());
+});
+
+test('an expected app 401 counts online, the Authentik redirect never does', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.includes('portainer')) return new Response('', { status: 401 });
+    if (url.includes('wazuh')) return new Response('', { status: 302, headers: { location: 'https://wazuh.bytefort.xyz/outpost.goauthentik.io/start' } });
+    if (url.includes('netbox')) return new Response('', { status: 401 });
+    return new Response('', { status: 200 });
+  });
+  const res = await worker.fetch(new Request('https://example.test/metrics'), {});
+  const data = await res.json();
+  const by = Object.fromEntries(data.services.map((s) => [s.name, s.status]));
+  assert.equal(by.Portainer, 'online');
+  assert.equal(by.Wazuh, 'offline');
+  assert.equal(by.NetBox, 'offline'); // 401 only counts where the target expects it
+  assert.ok(!('expect' in data.services[0]));
 });
 
 test('dashboard ticks locally, accepts old transition timestamps, and stops on fetch failure', async () => {
