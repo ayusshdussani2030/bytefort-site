@@ -96,8 +96,8 @@ async function checkAllHealth() {
   };
 }
 
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body, null, 2), {
+function jsonResponse(body, status = 200, compact = false) {
+  return new Response(compact ? JSON.stringify(body) : JSON.stringify(body, null, 2), {
     status,
     headers: {
       'Content-Type': 'application/json',
@@ -151,11 +151,13 @@ function statusSnapshot(healthData, previous) {
   const accounting = {};
   const now = timestampMs(healthData.timestamp);
   const elapsed = previous ? now - timestampMs(previous.checkedAt) : 0;
+  const days = cloneDays(previous?.days);
   for (const service of healthData.services) {
     const status = STATES.includes(service.status) ? service.status : (service.healthy ? 'online' : 'offline');
     services[service.name] = status;
     const prior = previous?.accounting?.[service.name];
     const priorStatus = prior ? previous.services[service.name] : undefined;
+    if (prior) addSpan(days, service.name, priorStatus, timestampMs(previous.checkedAt), now);
     accounting[service.name] = {
       trackingStart: prior?.trackingStart || healthData.timestamp,
       statusSince: prior && priorStatus === status ? prior.statusSince : healthData.timestamp,
@@ -168,6 +170,7 @@ function statusSnapshot(healthData, previous) {
     checkedAt: healthData.timestamp,
     services,
     accounting,
+    days,
   };
 }
 
@@ -194,16 +197,203 @@ async function updateStatusSnapshot(env, healthData) {
   const kv = env.BYTEFORT_UPTIME;
   if (!kv) throw new Error('BYTEFORT_UPTIME binding is not configured');
 
-  // Exactly one KV read per scheduled run.
+  // One KV read per scheduled run, plus the incident or history record only when it changes.
   const stored = await readStatusSnapshot(kv);
   // Old status-only records have no history. Start an honest new window once.
   const previous = validSnapshot(stored, timestampMs(healthData.timestamp)) ? stored : null;
   const current = statusSnapshot(healthData, previous);
+  const flipped = statusesChanged(previous, current);
 
-  if (statusesChanged(previous, current)) {
-    // One initialization write, then only status flips. No heartbeat or expiration.
+  // First run after IST midnight: closed days move to the kept-forever history.
+  const closed = splitClosedDays(current.days, dayKey(timestampMs(healthData.timestamp)));
+  const rollover = Object.keys(closed).length > 0;
+  if (rollover) {
+    const history = await readJSON(kv, HISTORY_KEY, {});
+    history.version = 1;
+    history.days = mergeDays(history.days && typeof history.days === 'object' ? history.days : {}, closed);
+    history.firstDay = Object.keys(history.days).sort()[0];
+    await kv.put(HISTORY_KEY, JSON.stringify(history));
+  }
+
+  if (flipped) {
+    const incidents = await readJSON(kv, INCIDENTS_KEY, []);
+    const list = Array.isArray(incidents) ? incidents : [];
+    if (updateIncidents(list, previous?.services || null, current.services, healthData.timestamp)) {
+      await kv.put(INCIDENTS_KEY, JSON.stringify(list));
+    }
+  }
+
+  if (flipped || rollover) {
+    // One initialization write, then only status flips and one write a day. No expiration.
     await kv.put(STATUS_KEY, JSON.stringify(current));
   }
+}
+
+// ── Daily history and incidents (2026-12-13) ────────────────────────────────
+// Days are IST calendar days (UTC+05:30, no DST), the homelab's own clock.
+// Each day holds, per service, [upMs, downMs, maintenanceMs]. The status record
+// carries the days not yet closed ("days"); at the first run after IST midnight
+// finished days move to the 'history' key, which is kept forever. Incidents are
+// opened and closed on status flips and stored under 'incidents', also forever.
+// 'backfill' is written by the homelab (older days from Checkmk's history) and is
+// only read here; a day/service the probes measured always wins over it.
+const DAY_MS = 86400000;
+const IST_OFFSET_MS = 330 * 60000;
+const HISTORY_KEY = 'history';
+const INCIDENTS_KEY = 'incidents';
+const BACKFILL_KEY = 'backfill';
+// An outage that starts within this long of the previous one ending reopens it,
+// so one flapping service is one incident, not twenty.
+const INCIDENT_MERGE_MS = 15 * 60000;
+const SLOT = { online: 0, offline: 1, maintenance: 2 };
+
+function dayKey(ms) {
+  return new Date(ms + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function nextMidnight(ms) {
+  return Math.floor((ms + IST_OFFSET_MS) / DAY_MS) * DAY_MS + DAY_MS - IST_OFFSET_MS;
+}
+
+// Adds [from, to) spent in `status` to days[day][name], split at IST midnights.
+function addSpan(days, name, status, from, to) {
+  const slot = SLOT[status];
+  if (slot === undefined || !(to > from)) return;
+  let t = from;
+  while (t < to) {
+    const end = Math.min(to, nextMidnight(t));
+    const day = (days[dayKey(t)] ||= {});
+    const row = (day[name] ||= [0, 0, 0]);
+    row[slot] += end - t;
+    t = end;
+  }
+}
+
+function cloneDays(days) {
+  return days && typeof days === 'object' ? structuredClone(days) : {};
+}
+
+// Moves every day before `today` out of `days` into the returned object.
+function splitClosedDays(days, today) {
+  const closed = {};
+  for (const day of Object.keys(days)) {
+    if (day < today) { closed[day] = days[day]; delete days[day]; }
+  }
+  return closed;
+}
+
+function mergeDays(target, source) {
+  for (const [day, rows] of Object.entries(source || {})) {
+    const t = (target[day] ||= {});
+    for (const [name, row] of Object.entries(rows)) {
+      const r = (t[name] ||= [0, 0, 0]);
+      for (let i = 0; i < 3; i++) r[i] += Number(row[i]) || 0;
+    }
+  }
+  return target;
+}
+
+function openIncident(list, kind, now) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const inc = list[i];
+    if (inc.kind !== kind) continue;
+    if (!inc.end) return inc;
+    // Reopen the last one if it ended moments ago.
+    if (Date.parse(now) - Date.parse(inc.end) <= INCIDENT_MERGE_MS) { inc.end = null; return inc; }
+    break;
+  }
+  const inc = { id: kind.slice(0, 1) + '-' + Date.parse(now).toString(36), kind, start: now, end: null, services: [] };
+  list.push(inc);
+  return inc;
+}
+
+// Opens/extends/closes incidents for the services whose status changed.
+function updateIncidents(list, previous, current, now) {
+  let changed = false;
+  for (const [kind, status] of [['outage', 'offline'], ['maintenance', 'maintenance']]) {
+    const was = new Set(Object.keys(previous || {}).filter((n) => previous[n] === status));
+    const is = new Set(Object.keys(current).filter((n) => current[n] === status));
+    const began = [...is].filter((n) => !was.has(n));
+    const ended = [...was].filter((n) => !is.has(n));
+    if (began.length) {
+      const inc = openIncident(list, kind, now);
+      for (const name of began) {
+        const entry = inc.services.find((e) => e.name === name);
+        if (entry && entry.end && Date.parse(now) - Date.parse(entry.end) <= INCIDENT_MERGE_MS) entry.end = null;
+        else if (!entry || entry.end) inc.services.push({ name, start: now, end: null });
+      }
+      changed = true;
+    }
+    if (ended.length) {
+      const inc = list.slice().reverse().find((i) => i.kind === kind && !i.end);
+      if (inc) {
+        for (const e of inc.services) if (!e.end && ended.includes(e.name)) e.end = now;
+        if (inc.services.every((e) => e.end)) inc.end = now;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+async function readJSON(kv, key, fallback) {
+  try {
+    const raw = await kv.get(key);
+    if (!raw) return fallback;
+    const value = JSON.parse(raw);
+    return value && typeof value === 'object' ? value : fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+async function historyResponse(kv) {
+  const now = Date.now();
+  const [snapshot, history, incidents, backfill] = await Promise.all([
+    readStatusSnapshot(kv),
+    readJSON(kv, HISTORY_KEY, {}),
+    readJSON(kv, INCIDENTS_KEY, []),
+    readJSON(kv, BACKFILL_KEY, null),
+  ]);
+  const valid = validSnapshot(snapshot, now);
+  // Probe-measured days: closed history + the open days + time since the last write.
+  const probe = mergeDays({}, history.days || {});
+  if (valid) {
+    const open = cloneDays(snapshot.days);
+    const from = timestampMs(snapshot.checkedAt);
+    for (const name of Object.keys(snapshot.services)) addSpan(open, name, snapshot.services[name], from, now);
+    mergeDays(probe, open);
+  }
+  // Older days from the homelab's backfill, marked with their source; the probes win.
+  const days = {};
+  const source = (backfill && typeof backfill.source === 'string') ? backfill.source.slice(0, 32) : 'backfill';
+  for (const [day, rows] of Object.entries((backfill && backfill.days) || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    for (const [name, row] of Object.entries(rows || {})) {
+      if (!Array.isArray(row)) continue;
+      (days[day] ||= {})[name] = [Number(row[0]) || 0, Number(row[1]) || 0, Number(row[2]) || 0, source];
+    }
+  }
+  for (const [day, rows] of Object.entries(probe)) {
+    for (const [name, row] of Object.entries(rows)) (days[day] ||= {})[name] = row.map((v) => Math.round(v));
+  }
+  const dayList = Object.keys(days).sort();
+  const services = TARGETS.map((target) => ({
+    name: target.name,
+    status: valid && snapshot.services[target.name] ? snapshot.services[target.name] : 'unknown',
+    since: valid ? snapshot.accounting?.[target.name]?.statusSince || null : null,
+    probeSince: valid ? snapshot.accounting?.[target.name]?.trackingStart || null : null,
+  }));
+  return {
+    generatedAt: new Date(now).toISOString(),
+    dayZone: '+05:30',
+    firstDay: dayList[0] || null,
+    probesSince: history.firstDay || (valid ? Object.values(snapshot.accounting).map((a) => a.trackingStart).sort()[0] : null),
+    backfill: backfill ? { source, note: typeof backfill.note === 'string' ? backfill.note.slice(0, 400) : null, generatedAt: backfill.generatedAt || null } : null,
+    services,
+    days,
+    incidents: Array.isArray(incidents) ? incidents : [],
+  };
 }
 
 function uptimeResponse(snapshot) {
@@ -261,6 +451,17 @@ export default {
 
     if (url.pathname === '/health' || url.pathname === '/metrics' || url.pathname === '/') {
       return jsonResponse(await checkAllHealth());
+    }
+
+    if (url.pathname === '/history') {
+      if (!env.BYTEFORT_UPTIME) {
+        return jsonResponse({ error: 'Uptime KV binding is not configured' }, 503);
+      }
+      try {
+        return jsonResponse(await historyResponse(env.BYTEFORT_UPTIME), 200, true);
+      } catch (error) {
+        return jsonResponse({ error: 'Unable to read history' }, 503);
+      }
     }
 
     if (url.pathname === '/uptime') {
