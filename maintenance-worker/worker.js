@@ -468,7 +468,25 @@ async function handleRequest(req, env) {
     }
   }
 
-  return fetch(req);
+  return passThrough(req, env);
+}
+
+// Cloudflare's own "origin unreachable" statuses: the homelab, its line or Envoy
+// is down, so no page from home can say so. A browser gets the rack-styled
+// "this service is offline" page (offline/index.html, same page Envoy serves
+// when only the service is down) instead of Cloudflare's error page.
+const ORIGIN_DOWN = new Set([520, 521, 522, 523, 524, 525, 526, 530]);
+async function passThrough(req, env, doFetch = fetch) {
+  let res = null;
+  try { res = await doFetch(req); } catch (e) { res = null; }
+  if (res && !ORIGIN_DOWN.has(res.status)) return res;
+  const page = ['GET', 'HEAD'].includes(req.method) && (req.headers.get('Accept') || '').includes('text/html')
+    ? await fetchAsset(env, req, '/offline/').catch(() => null) : null;
+  if (!page || !page.ok) return res || new Response('origin unreachable', { status: 502 });
+  const headers = new Headers(page.headers);
+  headers.set('Cache-Control', 'no-store');
+  headers.set('X-Robots-Tag', 'noindex');
+  return new Response(req.method === 'HEAD' ? null : page.body, { status: 503, headers });
 }
 
 export default {

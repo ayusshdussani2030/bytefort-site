@@ -27,6 +27,7 @@ No build step for the site itself. The one exception is the 3D hero: `./build.sh
 | `status/index.html`, `status/status.js` | bytefort.xyz/status: banner, components grouped like the homepage, per-day (or per-month) uptime bars from `api.bytefort.xyz/history` with tooltips, incident log (auto incidents + admin notes), feeds. Planned maintenance never counts as downtime. |
 | `deployments/index.html` | /deployments, uses the shared shell (see below). |
 | `admin/index.html` | /admin: maintenance controls + "Status notes" editor (incidents shown on /status). |
+| `offline/index.html` | "This service is offline" page (self-contained). The site worker serves it as a 503 on a routed service subdomain when Cloudflare cannot reach home (520-526/530 or a failed fetch); Envoy serves the same page (homelab-config `envoy/error-pages/503.html`, keep the two identical) when only that service's upstream is down. `/offline/?service=<name>` is a preview. |
 | `maintenance/index.html`, `404/index.html` | Self-contained (inline CSS/JS, data-URI favicon), each with its own inline theme script and toggle reading `bf_theme`. |
 | `_headers`, `robots.txt`, `sitemap.xml`, `.assetsignore`, `favicon.svg` | As before: CSP etc., crawl rules, asset exclusions, icon. |
 
