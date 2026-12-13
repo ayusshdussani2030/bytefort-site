@@ -222,7 +222,9 @@ test('an expected app 401 counts online, the Authentik redirect never does', asy
   assert.equal(by.n8n, 'maintenance');
   assert.equal(by['code-server'], 'offline');
   assert.equal(by.Frigate, 'offline');
-  assert.ok(seen.every((u) => /[?&]bf_probe=\d+$/.test(u)), 'every probe is cache-busted');
+  assert.ok(seen.filter((u) => !u.includes('seerr.')).every((u) => /[?&]bf_probe=\d+$/.test(u)), 'every probe is cache-busted');
+  assert.ok(seen.includes('https://seerr.bytefort.xyz/api/v1/status'), 'Jellyseerr is probed without a query (its API 400s on one)');
+  assert.ok(!('bust' in data.services.find((s) => s.name === 'Jellyseerr')));
   assert.equal(data.status, 'degraded');
 });
 

@@ -10,7 +10,9 @@ const TARGETS = [
   { name: 'Jellyfin', url: 'https://jellyfin.bytefort.xyz/health', timeout: 5000, type: 'http' },
   { name: 'Netbird', url: 'https://netbird.bytefort.xyz', timeout: 5000, type: 'http' },
   { name: 'Ripper', url: 'https://ripper.bytefort.xyz/favicon.ico', timeout: 5000, type: 'http' },
-  { name: 'Jellyseerr', url: 'https://seerr.bytefort.xyz/api/v1/status', timeout: 5000, type: 'http' },
+  // Jellyseerr's API rejects unknown query parameters (400), so no cache-busting query
+  // here; its JSON status is never cached (homelab-config cloudflare/cache_guard.py).
+  { name: 'Jellyseerr', url: 'https://seerr.bytefort.xyz/api/v1/status', timeout: 5000, type: 'http', bust: false },
   { name: 'Speed Test', url: 'https://speedtest.bytefort.xyz/assets/images/icons/favicon.ico', timeout: 5000, type: 'http' },
   { name: 'Vaultwarden', url: 'https://vault.bytefort.xyz', timeout: 5000, type: 'http' },
   // Authentik-gated services: each probe path is opened in Authentik (homelab-config
@@ -32,12 +34,12 @@ const STATUS_KEY = 'status';
 // a 503 whose body says so. Reported as 'maintenance', not as an outage.
 const MAINT_MARK = 'is down for maintenance';
 
-async function pingHost(host, timeout, expect = []) {
+async function pingHost(host, timeout, expect = [], bust = true) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   // A unique query string so no cache (edge or subrequest) can answer for the origin:
   // a cached icon once showed a service in maintenance as online.
-  const url = host + (host.includes('?') ? '&' : '?') + 'bf_probe=' + Date.now();
+  const url = bust ? host + (host.includes('?') ? '&' : '?') + 'bf_probe=' + Date.now() : host;
 
   try {
     const response = await fetch(url, {
@@ -71,8 +73,8 @@ async function pingHost(host, timeout, expect = []) {
 
 async function checkTarget(target) {
   const start = Date.now();
-  const { healthy, maintenance } = await pingHost(target.url, target.timeout, target.expect);
-  const { expect, ...shown } = target;
+  const { healthy, maintenance } = await pingHost(target.url, target.timeout, target.expect, target.bust !== false);
+  const { expect, bust, ...shown } = target;
   return {
     ...shown,
     healthy,
