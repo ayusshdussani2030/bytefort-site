@@ -273,7 +273,16 @@ async function handleRequest(req, env) {
 
     // Normal dashboard — served entirely from Cloudflare's edge via the
     // ASSETS binding (the root domain has no network origin).
-    return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(req);
+    if (res.status !== 404 || !['GET', 'HEAD'].includes(req.method)) return res;
+    // Unknown path: the rack-styled 404 page (404/index.html, same page Envoy
+    // serves for unknown *.bytefort.xyz names), keeping the 404 status.
+    const page = await fetchAsset(env, req, '/404/');
+    if (!page.ok) return res;
+    const headers = new Headers(page.headers);
+    headers.set('Cache-Control', 'no-store');
+    headers.set('X-Robots-Tag', 'noindex');
+    return new Response(req.method === 'HEAD' ? null : page.body, { status: 404, headers });
   }
 
   // ── Service subdomains (jellyfin.bytefort.xyz, vault.bytefort.xyz, …) ──
