@@ -154,15 +154,29 @@
     sent3d = { m: state.metrics, u: state.uptime };
     hero3d.update({ metrics: state.metrics || {}, latency: state.latency || {}, uptime: state.uptime || {} });
   }
+  // When the 3D rack can't run, say why under the HTML rack, so it is fixable.
+  function off3d(fig, why) {
+    var p = fig.querySelector('.r3-off');
+    if (!p) { p = document.createElement('p'); p.className = 'r3-off mono'; fig.appendChild(p); }
+    p.textContent = '3D view off: ' + why;
+    document.documentElement.classList.remove('want3d');
+    if (window.console) console.warn('3D rack off: ' + why);
+  }
   function boot3d() {
     var fig = $('heroRack');
     if (!fig || !window.ResizeObserver || !window.IntersectionObserver) return;
-    if (navigator.connection && navigator.connection.saveData) return;
-    try { if (!document.createElement('canvas').getContext('webgl2')) return; } catch (e) { return; }
+    var force = /[?&]3d=1/.test(location.search);
+    if (!force && navigator.connection && navigator.connection.saveData) { off3d(fig, 'Data Saver is on in this browser.'); return; }
+    var gl = null;
+    try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+    if (gl) { var lc = gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); }
+    if (!gl) { off3d(fig, 'this browser has no WebGL right now. In Chrome, turn on Settings \u2192 System \u2192 \u201cUse graphics acceleration when available\u201d and relaunch (chrome://gpu shows why it is off).'); return; }
     var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Never hold the space forever: a slow or stuck load gets the flat rack back.
+    setTimeout(function () { if (!fig.classList.contains('is-3d')) document.documentElement.classList.remove('want3d'); }, 12000);
     var fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 12px "IBM Plex Mono"'), document.fonts.load('600 12px "IBM Plex Mono"')]).catch(function () {}) : Promise.resolve();
     Promise.all([import('/rack3d.js'), fonts]).then(function (r) {
-      hero3d = r[0].mount(fig, {
+      var o = {
         services: SERVICES,
         reduced: reduced,
         onPick: function (key) {
@@ -171,11 +185,20 @@
           u.root.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
           u.root.classList.add('ping');
           setTimeout(function () { u.root.classList.remove('ping'); }, 1600);
-        }
-      });
+        },
+        onLost: function () { hero3d = null; off3d(fig, 'the graphics driver dropped the 3D view. Reload to try again.'); }
+      };
+      try { hero3d = r[0].mount(fig, o); }
+      catch (e) {
+        // The full pipeline (bloom, MSAA targets) failed on this GPU: try the plain renderer.
+        if (window.console) console.warn('3D rack: full mode failed (' + (e && e.message) + '), trying lite');
+        o.lite = true;
+        hero3d = r[0].mount(fig, o);
+      }
+      var old = fig.querySelector('.r3-off'); if (old) old.remove();
       sent3d = {};
       feed3d();
-    }).catch(function (e) { if (window.console) console.warn('3D rack off: ' + (e && e.message)); });
+    }).catch(function (e) { off3d(fig, 'it failed to start (' + ((e && e.message) || 'unknown error') + ').'); });
   }
 
   function tickClock() { setText($('heroClock'), istTime(new Date()) + ' IST'); }
@@ -559,7 +582,7 @@
 
   // ── Start ──────────────────────────────────────────────────
   renderRack();
-  if (document.readyState === 'complete') boot3d(); else window.addEventListener('load', boot3d);
+  boot3d();  // deferred script: the DOM is ready, and starting now shortens the wait
   paint();
   loadMaint();
   loadMetrics();
