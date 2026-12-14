@@ -9,7 +9,7 @@
   var NOTES_URL = '/api/bf/incidents';
   var IST = 330 * 60000, DAY = 86400000;
   var C = window.BF_CATALOG;
-  var ALIAS = { qbittorrent: 'qbit', 'code-server': 'code' };
+  var ALIAS = { qbittorrent: 'qbit', 'code-server': 'code', navidrome: 'music' };
   var state = { history: null, maint: null, notes: [], zoom: 'days', failed: false };
 
   function $(id) { return document.getElementById(id); }
@@ -216,7 +216,7 @@
         var c = el('div', 'comp' + (kind === 'on' ? ' is-on' : kind === 'down' ? ' is-down' : kind === 'wait' ? ' is-wait' : '') + (s.probe ? '' : ' lan'));
         var top = el('div', 'comp-top');
         top.append(el('span', 'led' + (kind && kind !== 'home' ? ' ' + kind : kind === 'home' ? ' home' : '')), el('span', 'comp-name', s.name),
-          el('span', 'comp-state ' + kind, { on: 'operational', down: 'outage', wait: 'maintenance', home: 'home only' }[kind] || (s.access === 'lan' ? 'no reading' : 'unknown')));
+          el('span', 'comp-state ' + kind, { on: 'operational', down: 'outage', wait: 'maintenance', home: s.idle || 'home only' }[kind] || (s.access === 'lan' ? 'no reading' : 'unknown')));
         if (s.access === 'lan' && s.probe) top.appendChild(el('span', 'comp-src', 'checked from inside'));
         if (s.probe) {
           var t = sumRows(rowsFor(s.probe, all));

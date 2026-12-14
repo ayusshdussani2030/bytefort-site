@@ -494,8 +494,14 @@ export function mount(fig, opt) {
     const s = probes.find((p) => p.probe === name);
     if (s && !placed.has(s.probe)) { bays[host].push(s); placed.add(s.probe); }
   }
-  for (const s of probes) if (!placed.has(s.probe)) {
-    const host = bays.pve2.length < 8 ? 'pve2' : 'truenas';
+  // The rest go wherever a bay is free (public services first), so a new service
+  // always gets a caddy while any of the 28 bays is empty.
+  const CAP = { pve2: 8, pve: 8, truenas: 12 };
+  const rest = probes.filter((s) => !placed.has(s.probe));
+  rest.sort((a, b) => (a.access === 'lan') - (b.access === 'lan'));
+  for (const s of rest) {
+    const host = Object.keys(CAP).find((h) => bays[h].length < CAP[h]);
+    if (!host) { if (window.console) console.warn('3D rack: no free bay for ' + s.name); continue; }
     bays[host].push(s); placed.add(s.probe);
   }
 

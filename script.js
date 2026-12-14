@@ -16,6 +16,7 @@
     ['HashiCorp Vault', 'Every secret and every SSH login is a short-lived Vault certificate.'],
     ['Envoy + CrowdSec', 'The single front door, behind Cloudflare. Bad actors are banned at the Cloudflare edge.'],
     ['OPNsense, dual WAN', 'Firewall and router. A dead ISP fails over by itself, DNS included.'],
+    ['Internal DNS, time and package cache', 'Servers find each other by name, keep one clock, and pull updates and images from a LAN cache.'],
     ['TrueNAS', 'ZFS storage for VM disks, backups (restic, nightly) and the central Postgres.'],
     ['Infrastructure as code', 'Terraform and GitHub Actions: every change is a pull request, checked, then deployed.'],
     ['Off-site watchdog', 'A tiny AWS function notices if home goes dark and starts the failover.']
@@ -47,7 +48,7 @@
     return s + 's';
   }
   // The homelab's maintenance tooling names services by their Envoy vhost; two differ from the subdomain.
-  var ALIAS = { qbittorrent: 'qbit', 'code-server': 'code' };
+  var ALIAS = { qbittorrent: 'qbit', 'code-server': 'code', navidrome: 'music' };
   function canon(k) { return has(ALIAS, k) ? ALIAS[k] : k; }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function byKey(key) { for (var i = 0; i < SERVICES.length; i++) if (SERVICES[i].key === key) return SERVICES[i]; return null; }
@@ -249,10 +250,14 @@
   }
 
   function renderUnit(s) {
-    var host = s.key + '.bytefort.xyz';
-    var a = el('a', 'unit');
-    a.href = 'https://' + host + '/';
-    a.rel = 'noopener';
+    var host = s.host || (s.key + '.bytefort.xyz');
+    var a;
+    if (s.link === false) a = el('div', 'unit');
+    else {
+      a = el('a', 'unit');
+      a.href = 'https://' + (s.host ? s.host.split('/')[0] : host) + (s.path || '/');
+      a.rel = 'noopener';
+    }
     a.dataset.key = s.key;
     if (s.access === 'lan') a.title = 'Only reachable at home or over NetBird';
 
@@ -274,7 +279,7 @@
     a.appendChild(el('p', 'u-desc', s.desc));
 
     var st = el('span', s.probe ? 'u-state' : 'u-state home');
-    var word = el('span', null, s.probe ? 'checking' : 'home only');
+    var word = el('span', null, s.probe ? 'checking' : (s.idle || 'home only'));
     var sub = el('small');
     st.appendChild(word);
     st.appendChild(sub);
@@ -341,7 +346,7 @@
         else if (v === 'offline') { kind = 'down'; word = 'down'; }
         else if (s.access === 'lan' && state.metricsOk) { kind = ''; word = 'no reading'; }
         else { kind = ''; word = 'checking'; }
-      } else { kind = 'home'; word = 'home only'; }
+      } else { kind = 'home'; word = s.idle || 'home only'; }
       if (s.probe) {
         if (v) known++;
         if (v === 'online' && kind !== 'wait') online++;
@@ -357,7 +362,7 @@
       else u.note.hidden = true;
       var pct = s.probe ? state.uptime[s.probe] : null;
       var subText = typeof pct === 'number' ? pctText(pct) + '% up' : '';
-      if (s.access === 'lan') subText = !v && state.metricsOk ? 'inside check stale' : subText ? subText + ' · from inside' : 'checked from inside';
+      if (s.access === 'lan' && s.probe) subText = !v && state.metricsOk ? 'inside check stale' : subText ? subText + ' · from inside' : 'checked from inside';
       setText(u.sub, subText);
     });
 
