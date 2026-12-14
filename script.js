@@ -14,7 +14,7 @@
     ['Kubernetes (k3s)', 'Three-node HA cluster for the self-healer, CI runners, HA Pi-hole and scheduled jobs.'],
     ['Self-healing agent', 'Reads every alert, fixes what it can, opens and verifies repair PRs, and reverts fixes that do not hold.'],
     ['HashiCorp Vault', 'Every secret and every SSH login is a short-lived Vault certificate.'],
-    ['Envoy + CrowdSec', 'The single front door, behind Cloudflare. Bad actors are banned at the Cloudflare edge.'],
+    ['Envoy + CrowdSec', 'Two front doors on separate hosts sharing one floating address: if one hangs, the other takes over in seconds. Behind Cloudflare; bad actors are banned at the edge.'],
     ['OPNsense, dual WAN', 'Firewall and router. A dead ISP fails over by itself, DNS included.'],
     ['Internal DNS, time and package cache', 'Servers find each other by name, keep one clock, and pull updates and images from a LAN cache.'],
     ['TrueNAS', 'ZFS storage for VM disks, backups (restic, nightly) and the central Postgres.'],
