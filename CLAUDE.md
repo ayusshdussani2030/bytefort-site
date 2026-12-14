@@ -33,6 +33,12 @@ No build step for the site itself. The one exception is the 3D hero: `./build.sh
 
 Design is **"the rack"**: paper `#f3efe6` / ink `#17150f` / orange `#ff5b14` in light, `#191712` / `#f1ebdd` in dark, Bricolage Grotesque + IBM Plex Mono, hard offset shadows, faceplates with screws. Motion follows lusion-style ideas (inertial scroll, reveals, cursor-reactive 3D hero, View Transitions) but stays fast and has a reduced-motion fallback. Avoid generic "AI" looks: no gradient blobs, glassmorphism, emoji icons.
 
+## Checks (CI) and the deploy gate
+
+`.github/workflows/site-checks.yml` runs on every push and PR on every branch (check run `site-checks`): `node ci/check.mjs` (every JS file and inline `<script>` parses, JSON valid, wrangler routes sane and above `[assets]`, assets the worker reads exist, `.assetsignore` keeps code private, catalogue well-formed and every `probe` probed by the status worker on `api`), every `*.test.mjs` (`maintenance-worker/routing.test.mjs`: each routed service subdomain passes through to its origin untouched for GET/POST/HEAD/OPTIONS, maintenance gating, offline page, root never calls an origin), and `rack3d.js` must equal `./build.sh` output. Run locally: `node ci/check.mjs && node --test maintenance-worker/*.test.mjs`.
+
+No branch protection (owner's choice). The gate is at deploy time: homelab-config `cloudflare/bytefort_site_deploy.py` refuses a `maintenance` commit whose `site-checks` run is not `success` (waits while it runs), probes the service subdomains through the Cloudflare edge before and after the upload, and rolls the Worker back if a subdomain that answered before now fails (5xx/no answer). Emergency bypass: target `apply-force` (still probes and rolls back).
+
 ## Services
 
 `SERVICES` in `catalog.js` is the catalogue: every Envoy vhost. `key` is the subdomain and maintenance key; `access` is `public`, `signin` (Authentik gate) or `lan`; `probe` is the name in the status API. Public services are probed from the internet by the status worker; LAN-only services are checked from inside by homelab-config `cloudflare/inside_probe.py` (k3s CronJob `bytefort-inside-probe`, KV `inside` in BYTEFORT_UPTIME, `source: 'inside'`) and read `unknown` ("no reading") when that feed is over 12 min old. Gated services are probed at one ungated path (homelab-config `guests/110-authentik/sso-health-paths.py`).
