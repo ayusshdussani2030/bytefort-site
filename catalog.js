@@ -12,7 +12,7 @@
   // probe: the name in the status API. LAN services are checked from inside the homelab
   // (source 'inside'); when that feed is stale they read unknown, never up.
   var SERVICES = [
-    { key: 'auth', name: 'Authentik', cat: 'access', access: 'public', probe: 'Authentik', desc: 'Single sign-on and passkeys for every service here.' },
+    { key: 'auth', name: 'Authentik', cat: 'access', access: 'public', probe: 'Authentik', desc: 'Single sign-on and passkeys for every service here. Runs twice, one server per node, so either can sign you in.' },
     { key: 'vault', name: 'Vaultwarden', cat: 'access', access: 'public', probe: 'Vaultwarden', desc: 'Family password manager, with a cloud standby that takes over if home goes down.' },
     { key: 'twingate', name: 'Twingate', cat: 'access', access: 'signin', probe: null, link: false, host: 'twingate connector', idle: 'not checked', desc: 'Zero-trust remote access connector, a second way in beside NetBird.' },
     { key: 'netbird', name: 'NetBird', cat: 'access', access: 'public', probe: 'Netbird', desc: 'WireGuard mesh VPN: the way into the LAN-only services from anywhere.' },
