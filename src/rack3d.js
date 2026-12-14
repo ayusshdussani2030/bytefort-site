@@ -496,12 +496,15 @@ export function mount(fig, opt) {
   }
   // The rest go wherever a bay is free (public services first), so a new service
   // always gets a caddy while any of the 28 bays is empty.
-  const CAP = { pve2: 8, pve: 8, truenas: 12 };
+  // Past the 28 real bays, the 2U blank becomes an expansion shelf whose bay grid grows
+  // (3 rows, as many columns as needed), so every probed service always gets a caddy.
+  const CAP = { pve2: 8, pve: 8, truenas: 12, shelf: Infinity };
+  bays.shelf = [];
   const rest = probes.filter((s) => !placed.has(s.probe));
   rest.sort((a, b) => (a.access === 'lan') - (b.access === 'lan'));
   for (const s of rest) {
     const host = Object.keys(CAP).find((h) => bays[h].length < CAP[h]);
-    if (!host) { if (window.console) console.warn('3D rack: no free bay for ' + s.name); continue; }
+    if (host === 'shelf' && window.console) console.info('3D rack: ' + s.name + ' goes on the expansion shelf');
     bays[host].push(s); placed.add(s.probe);
   }
 
@@ -514,7 +517,7 @@ export function mount(fig, opt) {
     const h = spec.h * U, depth = 0.70;
     g.position.set(0, yOf(spec.u), ZF);
     world.add(g);
-    const xd = spec.type === 'r720xd';
+    const shelf = spec.type === 'shelf', xd = spec.type === 'r720xd' || shelf;
     const face = new THREE.Mesh(new THREE.BoxGeometry(PANEL_W, h - 0.0008, 0.004), sideMats(faceMat(xd ? faceR720xd(spec.host) : faceR720(spec.host))));
     face.position.set(0, h / 2, -0.002); face.castShadow = true;
     face.userData = { kind: 'host', host: spec.host }; g.add(face); pick.push(face);
@@ -562,12 +565,14 @@ export function mount(fig, opt) {
     }
     // drive caddies
     const list = info.services;
-    const n = xd ? 12 : 8;
+    const cols = shelf ? Math.max(4, Math.ceil(list.length / 3)) : 4;
+    const n = shelf ? cols * 3 : xd ? 12 : 8;
+    const colW = (BODY_W - 0.006) / cols;
     for (let i = 0; i < n; i++) {
       const s = list[i];
       const cg = new THREE.Group();
       let cw, ch, cx, cy;
-      if (xd) { cw = 0.104; ch = 0.0255; cx = -BODY_W / 2 + 0.003 + (i % 4) * 0.1095 + cw / 2; cy = h - 0.004 - Math.floor(i / 4) * 0.0275 - ch / 2; }
+      if (xd) { cw = shelf ? colW - 0.0055 : 0.104; ch = 0.0255; cx = -BODY_W / 2 + 0.003 + (i % cols) * (shelf ? colW : 0.1095) + cw / 2; cy = h - 0.004 - Math.floor(i / cols) * 0.0275 - ch / 2; }
       else { cw = 0.0245; ch = 0.078; cx = -PANEL_W / 2 + 0.083 + i * 0.0267 + cw / 2; cy = h / 2; }
       cg.position.set(cx, cy, 0.0);
       g.add(cg);
@@ -611,8 +616,11 @@ export function mount(fig, opt) {
   }
 
   const plugs = [];  // for cables: {from:[x,y,z], to:[x,y,z]}
-  for (const spec of LAYOUT) {
-    if (spec.type === 'r720' || spec.type === 'r720xd') { server(spec); continue; }
+  const layout = bays.shelf.length
+    ? LAYOUT.map((l) => (l.type === 'blank' && l.h === 2 ? { type: 'shelf', u: l.u, h: 2, host: 'shelf' } : l))
+    : LAYOUT;
+  for (const spec of layout) {
+    if (spec.type === 'r720' || spec.type === 'r720xd' || spec.type === 'shelf') { server(spec); continue; }
     if (spec.type === 'patch') {
       const g = oneU(spec, facePatch(), 0.12);
       const L = -PANEL_W / 2;
@@ -782,7 +790,7 @@ export function mount(fig, opt) {
       add('span', 'r3-m', d.m);
     } else {
       const info = hostInfo[sel.host], c = counts(info.services);
-      add('span', 'r3-k', sel.host === 'truenas' ? 'storage · R720xd' : 'proxmox node · R720');
+      add('span', 'r3-k', sel.host === 'truenas' ? 'storage · R720xd' : sel.host === 'shelf' ? 'expansion shelf · more services than bays' : 'proxmox node · R720');
       add('strong', null, sel.host);
       add('span', 'r3-s ' + (c.down ? 'bad' : c.maint ? 'wait' : c.known ? 'ok' : ''), c.known ? c.up + ' of ' + c.n + ' up' : 'checking');
       add('span', 'r3-m', info.services.map((s) => s.name).join(', ') || 'disks only');
