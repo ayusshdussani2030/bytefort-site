@@ -30,10 +30,11 @@ const LIGHT = 0.42;                        // texture pixels per metre
 const C = { ink: '#17150f', paper: '#f3efe6', orange: '#ff5b14', green: '#22c55e', amber: '#f5b800', red: '#ff3b52' };
 
 // Where each service usually runs. VMs move between pve and pve2;
-// anything not listed fills the next free bay.
+// anything not listed fills the next free bay. A service listed under two hosts runs
+// twice (Authentik: one server per node, either can sign you in) and gets a caddy in each.
 const HOME = {
   pve: ['Authentik', 'Vaultwarden', 'NetBird', 'Jellyfin', 'Jellyseerr', 'Ripper', 'Home Assistant', 'Frigate'],
-  pve2: ['Checkmk', 'Wazuh', 'Portainer', 'NetBox', 'Speed Test', 'n8n'],
+  pve2: ['Authentik', 'Checkmk', 'Wazuh', 'Portainer', 'NetBox', 'Speed Test', 'n8n'],
   truenas: ['code-server'],
 };
 
@@ -492,7 +493,7 @@ export function mount(fig, opt) {
   const placed = new Set();
   for (const host of Object.keys(HOME)) for (const name of HOME[host]) {
     const s = probes.find((p) => p.probe === name);
-    if (s && !placed.has(s.probe)) { bays[host].push(s); placed.add(s.probe); }
+    if (s && !bays[host].includes(s)) { bays[host].push(s); placed.add(s.probe); }
   }
   // The rest go wherever a bay is free (public services first), so a new service
   // always gets a caddy while any of the 28 bays is empty.
