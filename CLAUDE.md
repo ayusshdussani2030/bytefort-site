@@ -39,6 +39,8 @@ Design is **"the rack"**: paper `#f3efe6` / ink `#17150f` / orange `#ff5b14` in 
 
 **The site must keep working with the homelab down** (owner rule 2026-12-13): it is served from Cloudflare (static assets + KV), the status worker probes from Cloudflare, and nothing at request time may call the homelab. The homelab only pushes (deploys, maintenance state, deploy feed, inside feed). Maintenance the homelab turned on (`activatedBy` homelab-maint / homelab-svc-maint) is ignored by the site worker 10 min after its end time (`effectiveState`), so a dead homelab cannot leave the site stuck in maintenance. Tests: `node --test maintenance-worker/maintenance.test.mjs`.
 
+**homelab-config enforces this list** (`cloudflare/site_catalog.py`, map `cloudflare/site-catalog.toml`): its CI fails when an Envoy vhost or a VM in `services.tf` has no card here (or no stated reason to be left out), when a mapped key has no card in `catalog.js` on `maintenance`, or when a card's `probe` is not probed by the status worker on branch `api`. So add the card here first, then the homelab PR goes green. Optional card fields: `host` (shown and linked instead of `<key>.bytefort.xyz`), `path` (link path), `link: false` (no link, for things that are not web pages, e.g. NTP), `idle` (state text when there is no probe). The 3D rack has 28 bays (pve 8, pve2 8, TrueNAS 12); probed services past that get no caddy (console warning).
+
 When adding or removing a service: `catalog.js`, `SERVICE_NAMES` in `maintenance/index.html`, the worker's `TARGETS` on branch `api` (if public) plus its health path in homelab-config, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should redirect during maintenance.
 
 ## Status history
