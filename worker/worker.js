@@ -25,6 +25,9 @@ const TARGETS = [
   { name: 'Frigate', url: 'https://frigate.bytefort.xyz/api/version', timeout: 5000, type: 'http', expect: [401] },
   { name: 'code-server', url: 'https://code.bytefort.xyz/_static/src/browser/media/favicon.ico', timeout: 5000, type: 'http' },
   { name: 'n8n', url: 'https://n8n.bytefort.xyz/healthz', timeout: 5000, type: 'http' },
+  // Navidrome's liveness ('.') and the Get music page's /healthz ('ok'), both ungated.
+  { name: 'Navidrome', url: 'https://music.bytefort.xyz/ping', timeout: 5000, type: 'http' },
+  { name: 'Get music', url: 'https://music.bytefort.xyz/get/healthz', timeout: 5000, type: 'http' },
 ];
 
 // LAN-only services can't be probed from the internet. The homelab checks them
@@ -32,7 +35,7 @@ const TARGETS = [
 // CronJob bytefort-inside-probe) and writes KV 'inside' = {at, services: {name:
 // {status, latency}}}: names, states and timings only. If that feed is older than
 // INSIDE_STALE_MS the services read 'unknown', never 'up'.
-const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Bazarr', 'qBittorrent', 'Proxmox Datacenter Manager', 'Fleet', 'Pi-hole', 'UniFi', 'GitLab'];
+const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Lidarr', 'Bazarr', 'qBittorrent', 'Proxmox Datacenter Manager', 'Fleet', 'Pi-hole', 'UniFi', 'GitLab'];
 const INSIDE_KEY = 'inside';
 const INSIDE_STALE_MS = 12 * 60000;
 const ALL_NAMES = [...TARGETS.map((t) => t.name), ...INSIDE];
