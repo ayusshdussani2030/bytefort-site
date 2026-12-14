@@ -14,3 +14,4 @@ src
 build.sh
 package.json
 package-lock.json
+ci

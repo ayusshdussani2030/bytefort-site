@@ -491,7 +491,9 @@ async function passThrough(req, env, doFetch = fetch) {
 
 export default {
   async fetch(req, env) {
-    if (req.method === 'OPTIONS') {
+    // CORS preflight for the site's own API, on the root host only. Service
+    // subdomains answer their own preflights (Vaultwarden, Jellyfin, Home Assistant).
+    if (req.method === 'OPTIONS' && ROOT_HOSTS.has(new URL(req.url).hostname.toLowerCase())) {
       return new Response(null, {
         headers: {
           'Access-Control-Allow-Origin': '*',
