@@ -160,3 +160,20 @@ test('admin API stays on the root host (Vaultwarden has its own /admin)', async 
     assert.equal(calls.length, 1);
   });
 });
+
+test('deployments feed: one KV key holds both views, old keys still read', async () => {
+  const e = env(null);
+  // Old layout (two keys) still works until the homelab writes `deploy`.
+  await e.BYTEFORT_MAINT.put('deploy:public', JSON.stringify({ active: false, v: 'old-public' }));
+  await e.BYTEFORT_MAINT.put('deploy:detail', JSON.stringify({ active: false, v: 'old-detail' }));
+  let r = await worker.fetch(new Request('https://bytefort.xyz/api/bf/deploys'), e);
+  assert.equal((await r.json()).snapshot.v, 'old-public');
+  // New layout wins; the detail view still needs the admin password.
+  await e.BYTEFORT_MAINT.put('deploy', JSON.stringify({ public: { v: 'pub' }, detail: { v: 'det' } }));
+  r = await worker.fetch(new Request('https://bytefort.xyz/api/bf/deploys'), e);
+  assert.equal((await r.json()).snapshot.v, 'pub');
+  r = await worker.fetch(new Request('https://bytefort.xyz/api/bf/deploys/detail'), e);
+  assert.equal(r.status, 401);
+  r = await worker.fetch(new Request('https://bytefort.xyz/api/bf/deploys/detail', { headers: { 'X-BF-Secret': 'pw' } }), e);
+  assert.equal((await r.json()).snapshot.v, 'det');
+});
