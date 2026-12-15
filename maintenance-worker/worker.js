@@ -339,8 +339,8 @@ async function handleRequest(req, env) {
     }
 
     // ── Deployments (bytefort.xyz/deployments) ──────────
-    // The homelab writes two snapshots (homelab-config cloudflare/deploy_status.py):
-    // deploy:public has no titles, step names, links or addresses; deploy:detail
+    // The homelab writes two views (homelab-config cloudflare/deploy_status.py):
+    // public has no titles, step names, links or addresses; detail
     // has them and is served only with the admin password. Answered before the
     // maintenance gate so the page works while the site is in maintenance.
     if (url.pathname === '/api/bf/deploys' || url.pathname === '/api/bf/deploys/detail') {
@@ -352,8 +352,15 @@ async function handleRequest(req, env) {
           return json({ error: 'invalid-password' }, 401);
         }
       }
+      // Since 2026-12-15 both views live in one key, `deploy` = {public, detail}, so each
+      // snapshot is one KV write instead of two (free plan: 1,000 writes a day for the
+      // whole account). The old two keys are still read until the homelab writes `deploy`.
       let snap = null;
-      try { snap = await kv.get(detail ? 'deploy:detail' : 'deploy:public', 'json'); } catch (e) {}
+      try {
+        const both = await kv.get('deploy', 'json');
+        if (both && typeof both === 'object') snap = (detail ? both.detail : both.public) || null;
+        if (!snap) snap = await kv.get(detail ? 'deploy:detail' : 'deploy:public', 'json');
+      } catch (e) {}
       return json(
         { snapshot: snap, serverTime: new Date().toISOString(), detail },
         200,

@@ -155,7 +155,7 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
   'use strict';
   var SECRET_KEY = 'bf_admin_ok';           // same key as /admin, so one login covers both
   var POLL_MS = 5000;
-  var STALE_ACTIVE_MS = 6 * 60 * 1000;      // the feed rewrites at least every 3 min while active
+  var STALE_ACTIVE_MS = 15 * 60 * 1000;     // the feed rewrites at least every 10 min while active (KV write budget)
   var snap = null, isDetail = false, clockSkew = 0;
 
   function $(id) { return document.getElementById(id); }
@@ -343,7 +343,10 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
 
     var stale = $('stale');
     var age = now() - t(snap.generatedAt);
-    if (snap.active && age > STALE_ACTIVE_MS) {
+    if (snap.paused) {
+      stale.hidden = false;
+      stale.textContent = 'Live updates are paused for today to stay under the site\u2019s storage write limit. This view is from ' + ago(snap.generatedAt) + '.';
+    } else if (snap.active && age > STALE_ACTIVE_MS) {
       stale.hidden = false;
       stale.textContent = 'The status feed has not updated for ' + dur(age) + ', so what you see may be out of date.';
     } else stale.hidden = true;
