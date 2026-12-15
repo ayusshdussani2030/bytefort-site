@@ -47,7 +47,8 @@
 
     { key: 'n8n', name: 'n8n', cat: 'dev', access: 'signin', probe: 'n8n', desc: 'Workflow automation: daily digests, alerts and audits.' },
     { key: 'code', name: 'code-server', cat: 'dev', access: 'signin', probe: 'code-server', desc: 'VS Code in the browser.' },
-    { key: 'gitlab', name: 'GitLab', cat: 'dev', access: 'lan', probe: 'GitLab', desc: 'Backup mirror of every GitHub repository.' }
+    { key: 'gitlab', name: 'GitLab', cat: 'dev', access: 'lan', probe: 'GitLab', desc: 'Backup mirror of every GitHub repository.' },
+    { key: 'hermes', name: 'Hermes Agent', cat: 'dev', access: 'lan', probe: null, idle: 'setting up', desc: 'Personal AI agent (Nous Research Hermes) on a locked-down VM, thinking with an open model on the DGX Spark.' }
   ];
 
   var CATS = [
