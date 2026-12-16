@@ -433,3 +433,23 @@ test('whole homelab down: cloud probes show the outage, inside services go unkno
   const up = await h.uptime();
   assert.equal(Math.round(up.services.find((s) => s.name === 'Sonarr').uptimePct), 100);
 });
+
+test('probes run at most 6 at a time, so a queued fetch never eats its own timeout', async (t) => {
+  let inFlight = 0;
+  let peak = 0;
+  const urls = new Set();
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    inFlight++; peak = Math.max(peak, inFlight);
+    urls.add(String(url).split(/[?&]bf_probe=/)[0]);
+    await new Promise((resolve) => setImmediate(resolve));
+    inFlight--;
+    return new Response('', { status: 200 });
+  });
+  const response = await worker.fetch(new Request('https://example.test/metrics'), { BYTEFORT_UPTIME: { async get() { return null; }, async put() {} } });
+  const body = await response.json();
+  assert.ok(peak <= 6, `peak ${peak}`);
+  const probed = body.services.filter((s) => s.source === 'internet');
+  assert.ok(probed.length > 6);
+  assert.equal(urls.size, new Set(probed.map((s) => s.url.split(/[?&]bf_probe=/)[0])).size);
+  assert.ok(probed.every((s) => s.status === 'online'));
+});
