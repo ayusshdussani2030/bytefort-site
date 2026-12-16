@@ -48,7 +48,7 @@
     { key: 'n8n', name: 'n8n', cat: 'dev', access: 'signin', probe: 'n8n', desc: 'Workflow automation: daily digests, alerts and audits.' },
     { key: 'code', name: 'code-server', cat: 'dev', access: 'signin', probe: 'code-server', desc: 'VS Code in the browser.' },
     { key: 'gitlab', name: 'GitLab', cat: 'dev', access: 'lan', probe: 'GitLab', desc: 'Backup mirror of every GitHub repository.' },
-    { key: 'hermes', name: 'Hermes Agent', cat: 'dev', access: 'lan', probe: null, idle: 'setting up', desc: 'Personal AI agent (Nous Research Hermes) on a locked-down VM, thinking with an open model on the DGX Spark.' },
+    { key: 'hermes', name: 'Hermes Agent', cat: 'dev', access: 'lan', probe: null, idle: 'setting up', desc: 'Personal AI agent (Nous Research Hermes) on a locked-down VM, thinking with an open model on the DGX Spark. Browses the web on its own screen, like an agent mode, and you can watch or take over.' },
     { key: 'llm', name: 'DGX LLM', cat: 'dev', access: 'lan', probe: null, link: false, host: 'dgx-spark.lab.internal:8000', idle: 'setting up', desc: 'NVIDIA Nemotron 3.5 Super (120B) on the DGX Spark: a private OpenAI-style API for the agents.' }
   ];
 
