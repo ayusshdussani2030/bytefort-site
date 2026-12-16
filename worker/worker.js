@@ -28,6 +28,8 @@ const TARGETS = [
   // Navidrome's liveness ('.') and the Get music page's /healthz ('ok'), both ungated.
   { name: 'Navidrome', url: 'https://music.bytefort.xyz/ping', timeout: 5000, type: 'http' },
   { name: 'Get music', url: 'https://music.bytefort.xyz/get/healthz', timeout: 5000, type: 'http' },
+  // Hermes Agent's own liveness, ungated at Envoy (no data); everything else is behind Authentik.
+  { name: 'Hermes Agent', url: 'https://hermes.bytefort.xyz/api/health', timeout: 5000, type: 'http' },
 ];
 
 // LAN-only services can't be probed from the internet. The homelab checks them
