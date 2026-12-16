@@ -60,7 +60,7 @@ SECTIONS
    - Mouse-follow glow effect
 
 2. SERVICES (Active Services)
-   - 9 services in a responsive grid
+   - 8 services in a responsive grid
    - Filter by category: All, Infrastructure, Media, Network
    - Each card shows: name, icon, category badge, description, URL, status
    - Clicking a card opens the service URL
@@ -68,21 +68,21 @@ SECTIONS
 
 3. TECH STACK MARQUEE
    - Infinite scrolling list of technologies
-   - VMware, Cloudflare, Debian, Docker, Jellyfin, Authentik,
-     qBittorrent, Radarr, Sonarr, Nginx, Linux, Git
+   - Proxmox, Cloudflare, Debian, Docker, Jellyfin, Authentik,
+     qBittorrent, Radarr, Sonarr, Envoy, Linux, Git
 
 4. HARDWARE SPECS
-   - CPU: 2x Xeon E5-2650 (16 Cores / 32 Threads)
-   - Memory: 64GB DDR3 ECC
-   - Storage: 4.76TB VMFS (Enterprise RAID)
-   - Hypervisor: VMware ESXi
-   - Network: Cloudflare Tunnel (zero open ports)
-   - Power: ~65W Idle
+   - CPU: 4x Xeon E5-2650 across two Proxmox hosts (32 Cores / 64 Threads)
+   - Memory: 384GB DDR3 ECC (256 GB + 128 GB)
+   - Storage: TrueNAS + RAID
+   - Hypervisor: Proxmox VE (clustered, live migration)
+   - Network: Cloudflare + Dual WAN (Cloudflare-only origin, ISP failover)
+   - Power: ~430W for both hypervisors (iDRAC average, 2026-12-12)
 
 5. ABOUT
    - Why Self-Host: Full control, privacy, no vendor lock-in
    - Bare Metal: Dell PowerEdge R720, direct hardware access
-   - Zero Cloud: All on-premise, Cloudflare Tunnel for access
+   - Zero Cloud: All on-premise, Cloudflare is the only way in
 
 6. FOOTER
    - Logo: [bf].xyz
@@ -101,24 +101,21 @@ Infrastructure:
   3. Netbird         - netbird.bytefort.xyz
      Self-hosted VPN and remote access.
 
-  4. Nginx Proxy     - npm.bytefort.xyz
-     Reverse proxy and SSL management. Routes all subdomains.
-
-  5. Vaultwarden     - vault.bytefort.xyz
+  4. Vaultwarden     - vault.bytefort.xyz
      Self-hosted password vault.
 
 Media:
-  6. Jellyfin        - jellyfin.bytefort.xyz
+  5. Jellyfin        - jellyfin.bytefort.xyz
      Media streaming server. Movies, TV, music.
 
-  7. Ripper          - ripper.bytefort.xyz
+  6. Ripper          - ripper.bytefort.xyz
      Media ripping and conversion.
 
-  8. Jellyseerr      - seerr.bytefort.xyz
+  7. Jellyseerr      - seerr.bytefort.xyz
      Media request and discovery.
 
 Network:
-  9. Speed Test      - speedtest.bytefort.xyz
+  8. Speed Test      - speedtest.bytefort.xyz
      Self-hosted network speed test.
 
 HEALTH CHECK WORKER
@@ -160,6 +157,29 @@ KV Schema (status key):
       }, ...
     }
   }
+
+MAINTENANCE GATE WORKER + ADMIN PANEL
+--------------------------------------
+Separate from the health check worker above — this one fronts bytefort.xyz itself.
+
+Worker name: bytefort-site
+Entry point: maintenance-worker/worker.js
+Binding: BYTEFORT_MAINT (KV namespace)
+Admin password: set via `wrangler secret put ADMIN_PASSWORD` (never hardcoded)
+
+Pages served by the worker:
+  /admin        — admin/index.html (password-gated, X-BF-Protected, no-store)
+  (maintenance) — maintenance/index.html, served in place of any page while
+                  maintenance mode is enabled
+
+Admin API (under /api/bf, requires X-BF-Secret header except login/status):
+  POST /admin/login              — validate password, returns token
+  POST /maintenance/toggle       — enable/disable maintenance mode
+  POST /maintenance/message      — update maintenance message/ETA
+  POST /maintenance/services     — set partial-maintenance target services
+  GET  /maintenance/status       — public; polled by index.html + maintenance page
+
+Rate limit: 10 requests/min per route (in-memory, per Worker isolate).
 
 INTERACTIVITY (script.js)
 -------------------------

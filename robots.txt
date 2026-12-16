@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin
+Disallow: /deployments
+Disallow: /api/
+
+Sitemap: https://bytefort.xyz/sitemap.xml

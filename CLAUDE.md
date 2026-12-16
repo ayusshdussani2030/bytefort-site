@@ -2,123 +2,97 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Which branch is live
+
+**`maintenance` is the branch that is live on bytefort.xyz**, deployed as the Cloudflare Worker `bytefort-site` (config `maintenance-worker/wrangler.toml`, which serves this directory as Workers static assets). The repository's default branch `bytefort-site` is an older static-only copy, and `api`/`api-bytefort`/`website` carry the `bytefort-metrics` health worker (`worker/`) behind `api.bytefort.xyz`. Branch from `maintenance` and open pull requests against it. Check the live site with `curl -s https://bytefort.xyz/ | md5sum` against `git show origin/maintenance:index.html | md5sum` (Cloudflare injects a challenge script into the HTML, so compare `script.js`/`styles.css` for an exact match).
+
 ## Dev server
 
 ```bash
 npx serve -p 3000 .
 ```
 
-No build step, no bundler, no compilation. Files are served as-is.
+No build step for the site itself. The one exception is the 3D hero: `./build.sh` bundles `src/rack3d.js` with three.js into `rack3d.js` (commit the output). `/api/bf/maintenance/status` only exists behind the worker, so locally the maintenance notice stays hidden.
 
-## Architecture
-
-**Pure static site** — five files, no framework, no dependencies beyond Google Fonts.
+## Files
 
 | File | Role |
 |------|------|
-| `index.html` | All markup and content. Single-page, anchor-based routing: `#hero` `#boot` `#homelab` `#services` `#telemetry` `#timeline` `#ailab` `#network` `#cta`. |
-| `styles.css` | All styling (~1950 lines). CSS custom properties in `:root` — change design tokens there first. No preprocessor. |
-| `script.js` | Self-contained IIFEs (see below). |
-| `favicon.svg` | SVG favicon — dark rounded square with `bf` in cyan (`#67e8f9`). |
+| `index.html` | Homepage markup: shared header (nav Services/Platform/Hardware/Status/Deployments, theme toggle, status lamp), hero with the live 3D rack (`#heroRack`), `#rack` services, `#guts` platform, `#iron` hardware, footer, full-screen maintenance dialog. |
+| `styles.css` | All styling for every page except the self-contained splash and 404. Tokens in `:root`, dark tokens under `prefers-color-scheme: dark` and `[data-theme="dark"]`. "Polish pass" section at the end: grain, faceplates, LED glow, hero rack, reveals, View Transitions, reduced-motion overrides. |
+| `shell.js` | Shared by every page: theme toggle (localStorage `bf_theme`), header `.scrolled`, scroll reveals (`[data-reveal]`), inertial wheel scroll on fine pointers, and the status lamp on inner pages (`a.lamp`). Everything motion-related is off under reduced motion. |
+| `catalog.js` | `window.BF_CATALOG = {SERVICES, CATS}`: the service catalogue used by the homepage, /status and /admin. |
+| `script.js` | Homepage logic: cards, filter chips, live status (`api.bytefort.xyz/metrics`, 60 s), uptime, maintenance (30 s), hero rack blades + sparkline (round-trip history in localStorage `bf_rtt`), cursor tilt. DOM methods only, never `innerHTML` of remote data. |
+| `rack3d.js` (built), `src/rack3d.js`, `build.sh`, `package.json` | The real-time 3D rack in the hero (three.js 0.187, bundled by esbuild; run `./build.sh` after editing `src/rack3d.js` and commit both). It models the actual cabinet: patch panel, Enterasys, Dell PC8024F, OPNsense, pve/pve2 (R720), TrueNAS (R720xd), PDU. Each public service is a drive caddy (`HOME` maps services to hosts); its LEDs come from `/metrics` via `feed3d()` in script.js. Loaded only with WebGL2 and without Save-Data; reduced motion renders still frames; the HTML rack stays as the fallback. `src/`, `build.sh`, `package*.json` are in `.assetsignore`. |
+| `status/index.html`, `status/status.js` | bytefort.xyz/status: banner, components grouped like the homepage, per-day (or per-month) uptime bars from `api.bytefort.xyz/history` with tooltips, incident log (auto incidents + admin notes), feeds. Planned maintenance never counts as downtime. |
+| `deployments/index.html` | /deployments, uses the shared shell (see below). |
+| `admin/index.html` | /admin: maintenance controls + "Status notes" editor (incidents shown on /status). |
+| `offline/index.html` | "This service is offline" page (self-contained). The site worker serves it as a 503 on a routed service subdomain when Cloudflare cannot reach home (520-526/530 or a failed fetch); Envoy serves the same page (homelab-config `envoy/error-pages/503.html`, keep the two identical) when only that service's upstream is down. `/offline/?service=<name>` is a preview. |
+| `maintenance/index.html`, `404/index.html` | Self-contained (inline CSS/JS, data-URI favicon), each with its own inline theme script and toggle reading `bf_theme`. |
+| `_headers`, `robots.txt`, `sitemap.xml`, `.assetsignore`, `favicon.svg` | As before: CSP etc., crawl rules, asset exclusions, icon. |
 
-## Design system
+Design is **"the rack"**: paper `#f3efe6` / ink `#17150f` / orange `#ff5b14` in light, `#191712` / `#f1ebdd` in dark, Bricolage Grotesque + IBM Plex Mono, hard offset shadows, faceplates with screws. Motion follows lusion-style ideas (inertial scroll, reveals, cursor-reactive 3D hero, View Transitions) but stays fast and has a reduced-motion fallback. Avoid generic "AI" looks: no gradient blobs, glassmorphism, emoji icons.
 
-All colors, spacing, and motion are CSS variables in `:root` at the top of `styles.css`.
+## Checks (CI) and the deploy gate
 
-Primary accents: `--cyan: #67e8f9` (primary), `--green: #4ade80` (status only), `--pink: #f472b6` (glitch only), `--purple: #c4b5fd` (AI section only), `--amber: #fcd34d` (warnings).  
-Backgrounds: `--bg #05070b` → `--bg-4 #1a2030` (four levels, named `--bg-1` through `--bg-4`). Legacy aliases `--bg2/3/4` exist for backwards compat.  
-Line/border tokens: `--line`, `--line-mid`, `--line-strong` (replaces old `--border` family).  
-Category colors for service cards: `--cat-media: #c4b5fd`, `--cat-infrastructure: #67e8f9`, `--cat-network: #4ade80`.
+`.github/workflows/site-checks.yml` runs on every push and PR on every branch (check run `site-checks`): `node ci/check.mjs` (every JS file and inline `<script>` parses, JSON valid, wrangler routes sane and above `[assets]`, assets the worker reads exist, `.assetsignore` keeps code private, catalogue well-formed and every `probe` probed by the status worker on `api`), the worker tests (`maintenance-worker/*.test.mjs` here, `worker/*.test.mjs` on `api`; `maintenance-worker/routing.test.mjs`: each routed service subdomain passes through to its origin untouched for GET/POST/HEAD/OPTIONS, maintenance gating, offline page, root never calls an origin), and `rack3d.js` must equal `./build.sh` output. Run locally: `node ci/check.mjs && node --test maintenance-worker/*.test.mjs`.
 
-Service card category theming uses `:has([data-cat="..."])` to set `--cat-color` per card — no per-card class needed.
+No branch protection (owner's choice). The gate is at deploy time: homelab-config `cloudflare/bytefort_site_deploy.py` refuses a `maintenance` commit whose `site-checks` run is not `success` (waits while it runs), probes the service subdomains through the Cloudflare edge before and after the upload, and rolls the Worker back if a subdomain that answered before now fails (5xx/no answer). Emergency bypass: target `apply-force` (still probes and rolls back).
 
-## script.js — IIFEs in order
+## Services
 
-0. **Boot intro overlay** — fills `#biBar` and cycles status text over 1.7s via rAF, then fades `.boot-intro` out and removes it.
-0c. **Historical uptime display** — sets `#uptimeDays` and `#uptimePct` from the uptime API's current tracking window.
-0d. **Scroll to top** — shows `#toTop` after 700px scroll; smooth-scrolls to top on click.
-0e. **Clipboard copy** — clicking `#sshCmd` writes `ping bytefort.xyz` to clipboard; shows `#toast` for 2.2s with fallback text on clipboard API failure.
-0f. **Text scramble** — on intersection of `.section-tag` elements, scrambles characters via rAF using `CHARS = '!<>-_\\/[]{}=+*^?#@~01'` before resolving to real text. No-ops on `prefers-reduced-motion`.
-0g. **Click ripple** — disabled in current version.
-1. **Scroll progress bar** — updates `#progressBar` width% on scroll.
-2. **Mouse glow** — moves `#mouseGlow` (fixed radial gradient) via `transform` to follow the cursor.
-3. **Hero canvas** — 85-particle network on `#heroCanvas`; mouse repels nearby particles.
-4. **Typing animation** — types/deletes rotating role strings into `#typedText`.
-5. **Animated counters** — `IntersectionObserver` on `[data-count]` elements; ease-out-cubic 0→target.
-6. **Navbar** — scroll-state class on `#navbar`, active link tracking across sections, hamburger toggle for `#mobileMenu`.
-7. **Boot scroll driver** — scroll progress through the 380vh `#boot` section appends terminal lines into `#bootTerminal` (incremental, not full rebuild), fills `#bootBar`, shows `#bootStats` at 98%.
-8. **Homelab scroll driver** — scroll progress through the 480vh `#homelab` section switches `.active` between four `.hl-stage` / `.hl-panel` pairs (`#hlStage0–3`, `#hlPanel0–3`).
-9. **Scroll reveal** — `IntersectionObserver` adds `.visible` to `.reveal-up` elements (stagger: 60ms × index % 6).
-10. **3D card hover** — `mousemove` on `.svc-card` applies `perspective(800px) rotateX/Y`.
-11. **Service filter** — `.filter-btn[data-filter]` toggles `.hidden` on `.svc-card[data-category]`.
-12. **Live telemetry** — `IntersectionObserver` starts on `#telemetry`; simulates CPU/mem/net/temp/req metrics with drift. Updates every 2.2s. Draws sparklines via SVG path generation. Tails a fake log into `#tlmLog` every 1.4s. All animation skipped on `prefers-reduced-motion`.
-13. **WeTTY modal** — document-level click delegation on `[data-modal="wetty"]` opens `#wettyModal`. Uses `visibility`/`pointer-events` toggle (not `display`) so CSS transitions fire correctly. Closes on backdrop click, close button, or `Escape`.
+`SERVICES` in `catalog.js` is the catalogue: every Envoy vhost. `key` is the subdomain and maintenance key; `access` is `public`, `signin` (Authentik gate) or `lan`; `probe` is the name in the status API. Public services are probed from the internet by the status worker; LAN-only services are checked from inside by homelab-config `cloudflare/inside_probe.py` (k3s CronJob `bytefort-inside-probe`, KV `inside` in BYTEFORT_UPTIME, `source: 'inside'`) and read `unknown` ("no reading") when that feed is over 12 min old. Gated services are probed at one ungated path (homelab-config `guests/110-authentik/sso-health-paths.py`).
 
-> **Removed (v5 cleanup):** the custom cursor, the `` ` `` secret terminal easter egg, and the Konami-code matrix rain were cut to de-clutter the site and reduce always-on JS (continuous rAF loops, global keydown listeners) ahead of moving to Cloudflare Workers hosting. If reviving any of these, check git history before v5 for the removed IIFEs and their `#curDot`/`#curRing`/`#secretTerm`/`#matrixRain` markup + CSS.
+**The site must keep working with the homelab down** (owner rule 2026-12-13): it is served from Cloudflare (static assets + KV), the status worker probes from Cloudflare, and nothing at request time may call the homelab. The homelab only pushes (deploys, maintenance state, deploy feed, inside feed). Maintenance the homelab turned on (`activatedBy` homelab-maint / homelab-svc-maint) is ignored by the site worker 10 min after its end time (`effectiveState`), so a dead homelab cannot leave the site stuck in maintenance. Tests: `node --test maintenance-worker/maintenance.test.mjs`.
 
-## Sticky scroll sections
+**homelab-config enforces this list** (`cloudflare/site_catalog.py`, map `cloudflare/site-catalog.toml`): its CI fails when an Envoy vhost or a VM in `services.tf` has no card here (or no stated reason to be left out), when a mapped key has no card in `catalog.js` on `maintenance`, or when a card's `probe` is not probed by the status worker on branch `api`. So add the card here first, then the homelab PR goes green. Optional card fields: `host` (shown and linked instead of `<key>.bytefort.xyz`), `path` (link path), `link: false` (no link, for things that are not web pages, e.g. NTP), `idle` (state text when there is no probe). The 3D rack has 28 real bays (pve 8, pve2 8, TrueNAS 12); past that the 2U blank becomes an expansion shelf whose bay grid grows (3 rows, more columns), so every probed service always gets a caddy.
 
-Both sticky sections use the same pattern: tall outer wrapper holds scroll distance; `position: sticky` inner panel pins to viewport.
+When adding or removing a service: `catalog.js`, `SERVICE_NAMES` in `maintenance/index.html`, the worker's `TARGETS` on branch `api` (if public) plus its health path in homelab-config, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should redirect during maintenance.
 
-- **Boot** (`#boot`): `height: 380vh` outer, `100vh` sticky inner. Progress = `(scrollY - sectionTop) / (sectionHeight - viewportHeight)`.
-- **Homelab** (`#homelab`): `height: 480vh` outer, `100vh` sticky inner. Progress maps to 4 stages via `Math.floor(progress * 4)`.
+## Status history
 
-## Terminal line classes
+The status worker (branch `api`) keeps per-IST-day rollups forever in KV `BYTEFORT_UPTIME` key `history` (`days[YYYY-MM-DD][probe]=[upMs,downMs,maintMs]`), incidents in `incidents`, and serves both at `GET /history`. Older days can be backfilled into key `backfill` (`{source:'checkmk', note, generatedAt, days:{...same shape}}`); probe data wins where both exist and backfilled days are marked on /status. Days with no data are grey.
 
-Lines injected by the boot scroll driver use CSS classes from `styles.css`:
-- `.t-line.ok` — green, standard boot messages
-- `.t-line.info` — cyan, per-service URL lines
-- `.t-line.done` — bright green bold, final line
-- `.t-line.show` — triggers the reveal transition (added via `requestAnimationFrame` after DOM insertion)
+## Accessibility
 
-## Telemetry section
+Skip link to `#main`, one `<main>` landmark, `:focus-visible` outline, filter chips use `aria-pressed`, the status pill and maintenance notice are polite live regions and text is only rewritten when it changes. No content is hidden behind scroll animations. `prefers-reduced-motion` turns off smooth scrolling and transitions.
 
-`#telemetry` (`s-telemetry`) — 6-card grid (`tlm-grid`) with these data-metric values: `cpu`, `mem`, `net`, `disk`, `temp`, plus a stats card. The primary CPU card (`tlm-primary`) spans 3 columns and holds an SVG sparkline. **Live data** is fetched from `https://api.bytefort.xyz/metrics` every 2.2s. Response fields map to `[data-tlm-val]` elements. Log lines are injected as `<span class="ll {level}">` inside `#tlmLog`.
+## Headers and CSP
 
-**Offline/danger state (v5):** there is no fake-data fallback — if the fetch to `api.bytefort.xyz` fails or times out (3s), `setStatus(false)` in IIFE 12 adds `.is-offline` to `#telemetry`, which turns card borders/values/status dots red (`--danger` tokens) via CSS, flips `#tlmStatusBanner` (`.tlm-status-banner`) to its red variant with the message "HOMELAB UNREACHABLE — showing last known values", and switches the CPU card's `#tlmLivePill` text from `live` to `offline`. Metrics freeze at their last known values instead of drifting — `renderMetrics()` is only called on a successful fetch. The live log tail also pauses and drops a `watchdog` `err` line ("connection to homelab lost"); a later successful fetch calls `setStatus(true)`, clears the red state, resumes the log, and adds a `watchdog` `ok` "connection restored" line — this transition logic lives in the `notifyLog` closure inside IIFE 12.
+Set in `_headers`. If you add an external script, font, image or fetch target, add its origin to the CSP there or the browser blocks it silently. `script-src` keeps `'unsafe-inline'` because Cloudflare injects inline scripts (bot challenge, Web Analytics) and the admin/maintenance pages use inline scripts. HSTS is set by Cloudflare itself. Responses the worker builds itself (`/admin`, the full-maintenance splash) may not get `_headers`, so those pages also carry a `noindex` meta tag.
 
-Hardware baseline: Dell PowerEdge R720 · 2× Xeon E5-2650 · 64GB DDR3 ECC · 4.76TB VMFS. Seed state in IIFE 12: `cpu: 3, mem: 43, disk: 3.48, diskTotal: 4.76`.
+The full-screen dialog uses `hidden` plus explicit `top/right/bottom/left` (no `inset`, no `backdrop-filter` on the overlay: Safari stacking bug and Cloudflare's minifier).
 
-## Timeline section
+## Maintenance mode + admin panel
 
-`#timeline` (`s-timeline`) — vertical build log rail (`.tl-track` / `.tl-rail`) with `.tl-item` milestones. The rail has an animated glow pulse via `::after`. Each item uses `.tl-dot` (pulsing on last item). All items use `.reveal-up` for scroll-in.
+A second, separate Cloudflare Worker (`maintenance-worker/`) sits in front of `bytefort.xyz` and is distinct from the `worker/` health-check worker that serves `api.bytefort.xyz`.
 
-## Key CSS classes
+| Path | Role |
+|------|------|
+| `maintenance-worker/worker.js` | Maintenance gate + admin API. Binds KV namespace `BYTEFORT_MAINT`, deployed as Worker `bytefort-site`. |
+| `maintenance-worker/wrangler.toml` | Worker config. Admin password is a secret (`wrangler secret put ADMIN_PASSWORD`), never hardcoded. |
+| `maintenance-worker/setup.js` | One-time helper to create the `BYTEFORT_MAINT` KV namespace. |
+| `admin/index.html` | Password-gated admin panel, served at `/admin` by the worker (fetches `admin/index.html` internally). |
+| `maintenance/index.html` | Maintenance splash page, served whenever maintenance mode is enabled (fetches `maintenance/index.html` internally). |
 
-| Class | Trigger | Effect |
-|-------|---------|--------|
-| `.reveal-up` | `.visible` added by observer | `opacity 0→1`, `translateY(36px) skewY(1deg) → none` |
-| `.boot-intro` | `.hide` added by JS | `opacity → 0`, then element removed |
-| `.cur-ring` | `.hover` added by JS | expands `28px → 44px`, border turns cyan |
-| `.to-top` | `.show` added on scroll | fades in from `translateY(12px)` |
-| `.hl-stage` / `.hl-panel` | `.active` toggled by homelab driver | fades in from offset position |
-| `.svc-card` | `.hidden` toggled by filter | `display: none` |
-| `.tlm-card` | `data-metric` attribute | identifies which metric to update |
+Admin API routes (all under `/api/bf`, `X-BF-Secret` header required except `login`/`status`). These, and `/admin`, only apply on the root host (`bytefort.xyz`/`www.bytefort.xyz`) — the worker also routes each service subdomain listed in `maintenance-worker/wrangler.toml` for the maintenance gate, and some services (Vaultwarden) have their own native `/admin` path that must not be shadowed:
+- `POST /admin/login` — validates password, returns it as the session token
+- `POST /maintenance/toggle`, `/maintenance/message`, `/maintenance/services` — mutate maintenance state
+- `GET /maintenance/status` — public, polled by `index.html` and `maintenance/index.html`
 
-## Service cards
+**Weekly scheduled maintenance** (homelab rolling reboots, Sundays 00:30 IST) is driven from the homelab, not from here: `cloudflare/bytefort_maint_sync.py` in homelab-config writes KV key `maintenance:schedule` (`{nextStart, nextEnd, summary}`) and, while the window runs, sets `maintenance:state` to partial maintenance with no affected services and `activatedBy: "homelab-maint"` (so subdomains keep working). `/api/bf/maintenance/status` returns these as `schedule` and `scheduled`; the services section shows the next window, and during it down services read "maintenance" and the nav reads MAINTENANCE. The sync never touches maintenance that the admin panel turned on.
 
-Each `.svc-card` carries `data-category="media|infrastructure|network"`. The JS filter and CSS theming both read this. The `.svc-icon` and `.svc-badge` inside carry `data-cat="..."` which drives `--cat-color` via CSS `:has()`.
+Partial maintenance lets specific services through via `state.targetServices === 'partial'`: the worker matches the request's **subdomain** (`SUBDOMAIN_SERVICE_MAP` in `worker.js`, e.g. `jellyfin.bytefort.xyz` → `jellyfin`) against `state.affectedServices` — not the URL path, since services live on subdomains. Full maintenance blocks everything except `/admin`.
 
-Cards are normally `<a>` tags (whole card is a link). If a card needs a picker instead of a single URL, use `<div class="svc-card svc-card--modal" data-modal="<id>">` — the modal IIFE uses document-level delegation to catch clicks. The modal itself uses `visibility: hidden` / `.is-open` class toggle.
+## Deployments page (`/deployments`)
 
-Modal CSS constraints:
-- **Never** use `display: none` + `requestAnimationFrame` for open transitions — the browser batches them into the same paint frame and the transition doesn't fire.
-- **Never** use `backdrop-filter` on the modal backdrop — causes a Safari stacking context bug where the element paints above higher z-index siblings.
-- **Never** use `inset: 0` shorthand or `min()`/`max()` CSS functions — Cloudflare's CSS minifier can strip them; use explicit `top/right/bottom/left` and `width + max-width` instead.
+Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes answered before the maintenance gate, so it works during maintenance.
 
-Current service count: **15** (Dashboard, Jellyfin, Jellyseerr, Prowlarr, Nginx Proxy Manager, qBittorrent, Radarr, Sonarr, VMware, WeTTY, Grafana, Safe, Speed Test, Status, Nextcloud). Update `data-count` on `#hero .hs-num` and `.cta-stat-n`, the homelab panel `[ N ONLINE ]` label, and `.hl-svc-grid` entries whenever services are added or removed.
+- `GET /api/bf/deploys` — public snapshot from KV `deploy:public` (workflow/job names, states, timings, ETAs, PR numbers; no titles, step names, links or addresses).
+- `GET /api/bf/deploys/detail` — KV `deploy:detail` (adds PR titles, current/failing step, GitHub links); needs `X-BF-Secret` = admin password. The page reuses `/admin`'s `localStorage` key `bf_admin_ok`, so one login covers both.
+- Both keys are written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it polls GitHub every 20 s while anything runs and writes only on change (+3 min heartbeat). The page flags the feed stale if `active` and older than 6 min.
+- A rebuild of the site only needs to keep the two routes, the two KV keys and the page (or render the same JSON).
 
-## Reduced-motion guard
+## Status page routes (site worker)
 
-IIFEs 0f, 3 (hero canvas), 4 (typing animation), and 12 (telemetry) check `matchMedia('(prefers-reduced-motion: reduce)').matches` at startup and return early or skip intervals. IIFE 4 sets a static fallback string (`'Homelab Engineer'`) instead of animating.
-
-## Deployment
-
-Served via **Cloudflare Tunnel** (zero open ports) behind **Cloudflare CDN**. Changes pushed to `main` on GitHub are live, but CSS/JS assets are edge-cached — after any `styles.css` or `script.js` change, purge the cache: Cloudflare dashboard → bytefort.xyz → **Caching → Overview → Purge Cache → Purge Everything**.
-
-**Content Security Policy** is set via `<meta http-equiv="Content-Security-Policy">` in `index.html` (no Nginx config available). Current policy allows:
-- `style-src`: self + `unsafe-inline` + Google Fonts
-- `script-src`: self + `https://static.cloudflareinsights.com`
-- `connect-src`: self + `https://api.bytefort.xyz` + `https://cloudflareinsights.com`
-
-If a new external resource is added (font, script, fetch target), update the CSP meta tag or it will be blocked silently in the browser console.
+Answered before the maintenance gate: `/status` (status/index.html), `GET /api/bf/incidents` (admin notes, KV `incidents:notes` in `BYTEFORT_MAINT`), `/status/feed.atom` and `/status/feed.json` (auto incidents from `api.bytefort.xyz/history` + notes, newest 100), and the shared assets in `SHELL_ASSETS` (`/styles.css`, `/shell.js`, `/catalog.js`, `/favicon.svg`, `/status/status.js`) so /status and /deployments keep working during full maintenance. Admin: `POST /api/bf/incidents/save`, `/api/bf/incidents/delete` (X-BF-Secret).

@@ -1,686 +1,602 @@
-/* ============================================================
-   bytefort.xyz — Services Dashboard
-   ============================================================ */
-
-// ── Service Data ──────────────────────────────────────────
-const SERVICES = [
-  { name: 'Authentik', url: 'https://auth.bytefort.xyz', cat: 'infrastructure', desc: 'Identity and access management. Single sign-on for all your services.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' },
-  { name: 'Home Assistant', url: 'https://homeassistant.bytefort.xyz', cat: 'infrastructure', desc: 'Open-source home automation platform. Control and automate your smart home.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
-  { name: 'Jellyfin', url: 'https://jellyfin.bytefort.xyz', cat: 'media', desc: 'Open-source media streaming server. Movies, TV, music — streamed privately.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5,3 19,12 5,21"/></svg>' },
-  { name: 'Netbird', url: 'https://netbird.bytefort.xyz', cat: 'infrastructure', desc: 'Self-hosted VPN and remote access. Secure mesh networking for all devices.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>' },
-  { name: 'Nginx Proxy Manager', url: 'https://npm.bytefort.xyz', cat: 'network', desc: 'Reverse proxy and SSL management. Routes all bytefort subdomains with HTTPS.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 7h10M7 12h10M7 17h10"/></svg>' },
-  { name: 'Ripper', url: 'https://ripper.bytefort.xyz', cat: 'media', desc: 'Media ripping and conversion. Transcode and organize your media library.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>' },
-  { name: 'Jellyseerr', url: 'https://seerr.bytefort.xyz', cat: 'media', desc: 'Media request and discovery. Request, track, and auto-download content.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="14.5" r="0.5" fill="currentColor"/></svg>' },
-  { name: 'Speed Test', url: 'https://speedtest.bytefort.xyz', cat: 'network', desc: 'Self-hosted network speed test. Measure upload, download, and latency.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1118 0"/><path d="M12 12l-3.5-5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>' },
-  { name: 'Vaultwarden', url: 'https://vault.bytefort.xyz', cat: 'infrastructure', desc: 'Self-hosted password vault. Secure credential management for your family.', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' }
-];
-
-// ── Typing Animation ────────────────────────────────────
+/* bytefort.xyz, "the rack" (second rebuild, 2026-12-13).
+   One file: the service catalogue, live status (api.bytefort.xyz/metrics),
+   uptime (api.bytefort.xyz/uptime) and maintenance (/api/bf/maintenance/status).
+   Everything is built with DOM methods (no innerHTML of remote data). */
 (function () {
-  const el = document.getElementById('typedText');
-  if (!el) return;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const phrases = [
-    '9 services. Zero cloud. Real hardware.',
-    'Self-hosted. Always on.',
-    'Built on bare metal. Managed from anywhere.',
-    'Your infrastructure, your rules.'
+  'use strict';
+
+  // The service catalogue lives in catalog.js (shared with /status).
+  var SERVICES = window.BF_CATALOG.SERVICES;
+  var CATS = window.BF_CATALOG.CATS;
+
+  var PLATFORM = [
+    ['Proxmox VE cluster', 'Two hypervisors plus a quorum vote on TrueNAS. Guests live-migrate between hosts.'],
+    ['Kubernetes (k3s)', 'Three-node HA cluster for the self-healer, CI runners, HA Pi-hole and scheduled jobs.'],
+    ['Self-healing agent', 'Reads every alert, fixes what it can, opens and verifies repair PRs, and reverts fixes that do not hold.'],
+    ['HashiCorp Vault', 'Every secret and every SSH login is a short-lived Vault certificate.'],
+    ['Envoy + CrowdSec', 'Two front doors on separate hosts sharing one floating address: if one hangs, the other takes over in seconds. Behind Cloudflare; bad actors are banned at the edge.'],
+    ['OPNsense, dual WAN', 'Firewall and router. A dead ISP fails over by itself, DNS included.'],
+    ['Internal DNS, time and package cache', 'Servers find each other by name, keep one clock, and pull updates and images from a LAN cache.'],
+    ['TrueNAS', 'ZFS storage for VM disks, backups (restic, nightly) and the central Postgres.'],
+    ['Infrastructure as code', 'Terraform and GitHub Actions: every change is a pull request, checked, then deployed.'],
+    ['Off-site watchdog', 'A tiny AWS function notices if home goes dark and starts the failover.']
   ];
-  let phraseIndex = 0;
-  let charIndex = 0;
-  let isDeleting = false;
-  let tick;
 
-  function type() {
-    const current = phrases[phraseIndex];
-    if (reducedMotion) {
-      el.textContent = current;
-      return;
-    }
-    if (!isDeleting) {
-      el.textContent = current.substring(0, charIndex + 1);
-      charIndex++;
-      if (charIndex === current.length) {
-        tick = setTimeout(function () { isDeleting = true; type(); }, 2000);
-        return;
+  var BADGE = { public: ['b-public', 'open'], signin: ['b-signin', 'sso'], lan: ['b-lan', 'home'] };
+  var METRICS_URL = 'https://api.bytefort.xyz/metrics';
+  var UPTIME_URL = 'https://api.bytefort.xyz/uptime';
+  var MAINT_URL = '/api/bf/maintenance/status';
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function setText(node, text) { if (node && node.textContent !== text) node.textContent = text; }
+  function setClass(node, cls) { if (node && node.className !== cls) node.className = cls; }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function ist(d, opts) { return d.toLocaleString('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, opts)); }
+  function istTime(d) { return ist(d, { hour: '2-digit', minute: '2-digit', hour12: false }); }
+  function istDay(d) { return ist(d, { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function fmtLeft(ms) {
+    var t = Math.max(0, Math.round(ms / 1000));
+    var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+    if (h) return h + 'h ' + pad(m) + 'm';
+    if (m) return m + 'm ' + pad(s) + 's';
+    return s + 's';
+  }
+  // The homelab's maintenance tooling names services by their Envoy vhost; two differ from the subdomain.
+  var ALIAS = { qbittorrent: 'qbit', 'code-server': 'code', navidrome: 'music' };
+  function canon(k) { return has(ALIAS, k) ? ALIAS[k] : k; }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function byKey(key) { for (var i = 0; i < SERVICES.length; i++) if (SERVICES[i].key === key) return SERVICES[i]; return null; }
+  function nameOf(key) { var s = byKey(key); return s ? s.name : key; }
+  function pctText(p) { return p >= 99.995 ? '100' : p.toFixed(p >= 99 ? 2 : 1); }
+
+  var state = {
+    metrics: {},          // probe name -> 'online' | 'offline' | 'maintenance'
+    metricsOk: null,      // null = not yet, true/false = last fetch
+    uptime: {},           // probe name -> pct
+    latency: {},          // probe name -> ms of the last check
+    maint: null,          // last /maintenance/status
+    filter: 'all'
+  };
+  var units = {};         // key -> { root, led, state, sub, note }
+
+  // ── Build the rack once ────────────────────────────────────
+  function renderRack() {
+    setText($('statServices'), String(SERVICES.length));
+
+    var tabs = $('filters');
+    [{ id: 'all', label: 'Whole rack', n: SERVICES.length }].concat(CATS.map(function (c) {
+      return { id: c.id, label: c.label, n: SERVICES.filter(function (s) { return s.cat === c.id; }).length };
+    })).forEach(function (c) {
+      var b = el('button', 'tab', c.label);
+      b.type = 'button';
+      b.dataset.filter = c.id;
+      b.setAttribute('aria-pressed', c.id === 'all' ? 'true' : 'false');
+      b.appendChild(el('sup', null, String(c.n)));
+      b.addEventListener('click', function () { setFilter(c.id); });
+      tabs.appendChild(b);
+    });
+
+    var shelves = $('shelves');
+    CATS.forEach(function (c) {
+      var list = SERVICES.filter(function (s) { return s.cat === c.id; });
+      var shelf = el('div', 'shelf');
+      shelf.dataset.cat = c.id;
+      var head = el('div', 'shelf-head');
+      head.appendChild(el('b', null, c.label));
+      head.appendChild(el('span', null, list.length + 'U'));
+      shelf.appendChild(head);
+      var box = el('div', 'units');
+      list.forEach(function (s, i) { var u = renderUnit(s); u.style.setProperty('--i', i); box.appendChild(u); });
+      shelf.appendChild(box);
+      shelves.appendChild(shelf);
+    });
+
+    shelves.classList.add('reveal-on');
+    renderHero();
+
+    var guts = $('platformGrid');
+    PLATFORM.forEach(function (p, i) {
+      var li = el('li');
+      li.style.setProperty('--i', i);
+      li.appendChild(el('h3', null, p[0]));
+      li.appendChild(el('p', null, p[1]));
+      guts.appendChild(li);
+    });
+  }
+
+
+  // ── The hero rack: one blade per public service, live ──────
+  var blades = {};
+  function renderHero() {
+    var box = $('heroBlades');
+    if (!box) return;
+    SERVICES.filter(function (s) { return s.probe && s.access !== 'lan'; }).forEach(function (s) {
+      var b = el('div', 'blade');
+      var led = el('span', 'led');
+      led.setAttribute('aria-hidden', 'true');
+      b.appendChild(led);
+      b.appendChild(el('span', 'b-name', s.name));
+      var lat = el('span', 'b-lat'), bar = el('i');
+      lat.appendChild(bar);
+      b.appendChild(lat);
+      var ms = el('span', 'b-ms', '…');
+      b.appendChild(ms);
+      box.appendChild(b);
+      blades[s.probe] = { root: b, led: led, bar: bar, ms: ms };
+    });
+    tickClock();
+    setInterval(tickClock, 15000);
+    drawSpark();
+    tilt();
+  }
+  function paintHero() {
+    Object.keys(blades).forEach(function (name) {
+      var b = blades[name], v = state.metrics[name], lat = state.latency[name];
+      var kind = v === 'online' ? 'on' : v === 'maintenance' ? 'wait' : v ? 'down' : '';
+      setClass(b.led, 'led' + (kind ? ' ' + kind : ''));
+      setClass(b.root, 'blade' + (kind === 'down' ? ' is-down' : kind === 'wait' ? ' is-wait' : ''));
+      if (typeof lat === 'number' && v) {
+        b.bar.style.width = Math.max(6, Math.min(100, Math.sqrt(lat / 2500) * 100)) + '%';
+        setText(b.ms, v === 'online' ? lat + 'ms' : v === 'maintenance' ? 'maint' : 'down');
       }
-    } else {
-      el.textContent = current.substring(0, charIndex - 1);
-      charIndex--;
-      if (charIndex === 0) {
-        isDeleting = false;
-        phraseIndex = (phraseIndex + 1) % phrases.length;
-      }
-    }
-    tick = setTimeout(type, isDeleting ? 40 : 70);
-  }
-
-  setTimeout(type, 1000);
-})();
-
-// ── Render Services ─────────────────────────────────────
-(function () {
-  const grid = document.getElementById('servicesGrid');
-  if (!grid) return;
-
-  function renderCards() {
-    SERVICES.forEach(function (svc, i) {
-      const card = document.createElement('a');
-      card.className = 'svc-card reveal-up';
-      card.href = svc.url;
-      card.dataset.category = svc.cat;
-      card.dataset.index = i;
-      card.dataset.name = svc.name;
-      
-      card.innerHTML =
-        '<div class="svc-card-top">' +
-          '<div class="svc-icon" data-cat="' + svc.cat + '">' + svc.icon + '</div>' +
-          '<span class="svc-badge mono" data-cat="' + svc.cat + '">' + svc.cat + '</span>' +
-        '</div>' +
-        '<h3 class="svc-name">' + svc.name + '</h3>' +
-        '<p class="svc-desc">' + svc.desc + '</p>' +
-        '<div class="svc-footer">' +
-          '<span class="svc-url mono">' + getShortUrl(svc.url) + '</span>' +
-          '<span class="svc-status"><span class="svc-dot"></span><span>checking</span></span>' +
-        '</div>';
-      
-      grid.appendChild(card);
     });
-    
-    document.getElementById('svcCount').textContent = SERVICES.length;
-    
-    // Stagger reveal
-    const cards = grid.querySelectorAll('.svc-card');
-    const observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) {
-          const delay = (e.target.dataset.index % 6) * 60;
-          setTimeout(function () { e.target.classList.add('visible'); }, delay);
-          observer.unobserve(e.target);
-        }
-      });
-    }, { threshold: 0.1 });
-    
-    cards.forEach(function (c) { observer.observe(c); });
+    feed3d();
   }
-
-  function getShortUrl(url) {
-    return url.replace(/^https?:\/\//, '').split('.')[0] + '.bytefort.xyz';
+  // The real-time 3D rack (rack3d.js) replaces the HTML rack where WebGL works.
+  var hero3d = null, sent3d = {};
+  function feed3d() {
+    if (!hero3d || (sent3d.m === state.metrics && sent3d.u === state.uptime)) return;
+    sent3d = { m: state.metrics, u: state.uptime };
+    hero3d.update({ metrics: state.metrics || {}, latency: state.latency || {}, uptime: state.uptime || {} });
   }
-
-  function applyFilter(filter) {
-    document.querySelectorAll('.filter-btn').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.filter === filter);
-    });
-    grid.querySelectorAll('.svc-card').forEach(function (card) {
-      card.classList.toggle('hidden', filter !== 'all' && card.dataset.category !== filter);
-    });
+  // When the 3D rack can't run, say why under the HTML rack, so it is fixable.
+  function off3d(fig, why) {
+    var p = fig.querySelector('.r3-off');
+    if (!p) { p = document.createElement('p'); p.className = 'r3-off mono'; fig.appendChild(p); }
+    p.textContent = '3D view off: ' + why;
+    document.documentElement.classList.remove('want3d');
+    if (window.console) console.warn('3D rack off: ' + why);
   }
-
-  renderCards();
-  applyFilter('all');
-
-  // Filter buttons
-  document.querySelectorAll('.filter-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      applyFilter(btn.dataset.filter);
-    });
-  });
-})();
-
-// ── Health Check ──────────────────────────────────────────
-(function () {
-  const API_URL = 'https://api.bytefort.xyz/metrics';
-  const navStatus = document.getElementById('navStatus');
-  const navDot = document.getElementById('navDot');
-  const navText = document.getElementById('navText');
-  const footDot = document.getElementById('footDot');
-  const footStatus = document.getElementById('footStatus');
-  const offlineBanner = document.getElementById('offlineBanner');
-  const offlineMsg = document.getElementById('offlineMsg');
-  const checkBtn = document.getElementById('checkBtn');
-  
-  let isOnline = false;
-  let lastStatus = 'checking';
-  
-  function updateUI(online, status, pct, services) {
-    isOnline = online;
-    lastStatus = status;
-    
-    // Nav
-    if (navStatus) {
-      navStatus.classList.toggle('offline', !online);
-      navStatus.classList.toggle('degraded', online && status === 'degraded');
-      navDot.classList.toggle('offline', !online);
-      navText.textContent = online ? (status === 'degraded' ? 'DEGRADED' : 'ONLINE') : 'OFFLINE';
-      navText.classList.toggle('offline', !online);
-      navText.classList.toggle('degraded', online && status === 'degraded');
-    }
-    
-    // Footer
-    if (footDot) footDot.classList.toggle('offline', !online);
-    if (footStatus) footStatus.textContent = online ? 'All systems operational' : 'Connection lost';
-    
-    // Offline banner
-    if (offlineBanner) {
-      offlineBanner.classList.toggle('show', !online);
-      if (!online) {
-        offlineMsg.textContent = 'Connection lost — showing last known status';
-      }
-    }
-    
-    // Service cards
-    document.querySelectorAll('.svc-card').forEach(function (card) {
-      const statusEl = card.querySelector('.svc-status span:last-child');
-      const dot = card.querySelector('.svc-dot');
-      const name = card.dataset.name;
-      const svc = services ? services.find(function (s) { return s.name === name; }) : null;
-      const up = svc ? svc.healthy : online;
-
-      card.classList.toggle('offline', !up);
-      dot.classList.toggle('offline', !up);
-      statusEl.textContent = up ? 'active' : 'offline';
-    });
-  }
-  
-  async function checkHealth() {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(function () { controller.abort(); }, 3000);
-      
-      const res = await fetch(API_URL, { signal: controller.signal });
-      clearTimeout(timeout);
-      
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      
-      const data = await res.json();
-      
-      // Validate response shape
-      if (!Array.isArray(data.services)) {
-        throw new Error('Unexpected response shape');
-      }
-      
-      // Check if any services are down
-      let onlineCount = 0;
-      let degraded = false;
-      
-      data.services.forEach(function (s) {
-        if (s.healthy) onlineCount++;
-        else if (s.degraded) degraded = true;
-      });
-      
-      const total = data.services.length;
-      const pct = total > 0 ? Math.round((onlineCount / total) * 100) : 0;
-      
-      if (total > 0 && onlineCount === total) {
-        updateUI(true, 'healthy', pct, data.services);
-      } else if (total > 0 && (degraded || onlineCount > total / 2)) {
-        updateUI(true, 'degraded', pct, data.services);
-      } else {
-        updateUI(false, 'offline', pct, data.services);
-      }
-    } catch (err) {
-      console.warn('Health check failed:', err.message);
-      updateUI(false, 'offline');
-    }
-  }
-  
-  // Initial check
-  checkHealth();
-  
-  // Periodic check
-  setInterval(checkHealth, 30000);
-  
-  // Manual refresh
-  if (checkBtn) {
-    checkBtn.addEventListener('click', function () {
-      checkBtn.textContent = 'CHECKING...';
-      checkBtn.disabled = true;
-      checkHealth().then(function () {
-        checkBtn.textContent = 'REFRESH STATUS';
-        checkBtn.disabled = false;
-      });
-    });
-  }
-})();
-
-// ── Historical Uptime ─────────────────────────────────────
-(function () {
-  const UPTIME_API = 'https://api.bytefort.xyz/uptime';
-  const TRACKING_EPOCH = new Date('2026-09-16T16:25:00Z').getTime();
-  let uptimeSample = null;
-  let sampleReceivedAt = 0;
-  
-  function clearUptimeDisplay() {
-    uptimeSample = null;
-    const uptimePctEl = document.getElementById('uptimePct');
-    const uptimeSufEl = document.getElementById('uptimeSuf');
-    const uptimeDaysEl = document.getElementById('uptimeDays');
-    if (uptimePctEl) uptimePctEl.textContent = '—';
-    if (uptimeSufEl) uptimeSufEl.hidden = true;
-    if (uptimeDaysEl) uptimeDaysEl.textContent = '—';
-    document.querySelectorAll('.svc-card').forEach(function (card) {
-      card.style.removeProperty('--uptime-pct');
-    });
-  }
-
-  function applyUptimeData(data) {
-    if (!data || data.estimation !== 'last-recorded-state' || !Array.isArray(data.services)) {
-      clearUptimeDisplay();
-      return;
-    }
-    const responseTime = new Date(data.timestamp).getTime();
-    const elapsed = Math.max(0, sampleReceivedAt - responseTime)
-      + Math.max(0, Date.now() - sampleReceivedAt);
-    if (!Number.isFinite(responseTime) || elapsed > 900000) {
-      clearUptimeDisplay();
-      return;
-    }
-    // Advance the server's sample locally, without extra requests or KV writes.
-    const now = responseTime + elapsed;
-    const knownNames = SERVICES.map(function (service) { return service.name; });
-    const validServices = data.services.filter(function (service) {
-      const trackingStart = service ? new Date(service.trackingStart).getTime() : NaN;
-      const lastCheck = service ? new Date(service.lastCheck).getTime() : NaN;
-      return service && typeof service.name === 'string' && knownNames.indexOf(service.name.trim()) !== -1
-        && (service.lastStatus === 'online' || service.lastStatus === 'offline')
-        && Number.isFinite(service.totalUptimeMs) && service.totalUptimeMs >= 0
-        && Number.isFinite(service.observationMs) && service.observationMs >= 0
-        && service.totalUptimeMs <= service.observationMs
-        && Number.isFinite(trackingStart)
-        && trackingStart >= TRACKING_EPOCH && trackingStart <= responseTime
-        && Number.isFinite(lastCheck) && lastCheck >= trackingStart && lastCheck <= responseTime;
-    });
-    const uniqueValidNames = new Set(validServices.map(function (service) { return service.name.trim(); }));
-    if (data.services.length !== knownNames.length
-      || validServices.length !== knownNames.length
-      || uniqueValidNames.size !== knownNames.length) {
-      clearUptimeDisplay();
-      return;
-    }
-    
-    const projectedServices = validServices.map(function (service) {
-      const observationMs = service.observationMs + elapsed;
-      const totalUptimeMs = service.totalUptimeMs + (service.lastStatus === 'online' ? elapsed : 0);
-      return {
-        name: service.name.trim(),
-        uptimePct: observationMs > 0 ? totalUptimeMs / observationMs * 100 : null
+  function boot3d() {
+    var fig = $('heroRack');
+    if (!fig || !window.ResizeObserver || !window.IntersectionObserver) return;
+    var force = /[?&]3d=1/.test(location.search);
+    if (!force && navigator.connection && navigator.connection.saveData) { off3d(fig, 'Data Saver is on in this browser.'); return; }
+    var gl = null;
+    try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+    if (gl) { var lc = gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); }
+    if (!gl) { off3d(fig, 'this browser has no WebGL right now. In Chrome, turn on Settings \u2192 System \u2192 \u201cUse graphics acceleration when available\u201d and relaunch (chrome://gpu shows why it is off).'); return; }
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Never hold the space forever: a slow or stuck load gets the flat rack back.
+    setTimeout(function () { if (!fig.classList.contains('is-3d')) document.documentElement.classList.remove('want3d'); }, 12000);
+    var fonts = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 12px "IBM Plex Mono"'), document.fonts.load('600 12px "IBM Plex Mono"')]).catch(function () {}) : Promise.resolve();
+    Promise.all([import('/rack3d.js'), fonts]).then(function (r) {
+      var o = {
+        services: SERVICES,
+        reduced: reduced,
+        onPick: function (key) {
+          var u = units[key];
+          if (!u) return;
+          u.root.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+          u.root.classList.add('ping');
+          setTimeout(function () { u.root.classList.remove('ping'); }, 1600);
+        },
+        onLost: function () { hero3d = null; off3d(fig, 'the graphics driver dropped the 3D view. Reload to try again.'); }
       };
-    });
-
-    // Estimated history retains previous downtime across recoveries.
-    const uptimePctEl = document.getElementById('uptimePct');
-    const uptimeSufEl = document.getElementById('uptimeSuf');
-    const uptimeDaysEl = document.getElementById('uptimeDays');
-    const historicalUptime = projectedServices.every(function (service) { return service.uptimePct !== null; })
-      ? (projectedServices.reduce(function (sum, service) {
-      return sum + service.uptimePct;
-    }, 0) / projectedServices.length).toFixed(2) : null;
-    if (uptimePctEl) {
-      uptimePctEl.textContent = historicalUptime === null ? '—' : historicalUptime;
-      uptimePctEl.title = 'Estimated uptime: assumes each last recorded state continues between scheduled checks.';
-      if (uptimeSufEl) uptimeSufEl.hidden = historicalUptime === null;
-    }
-    const trackingStart = validServices.reduce(function (earliest, service) {
-      const serviceStart = new Date(service.trackingStart).getTime();
-      return serviceStart < earliest ? serviceStart : earliest;
-    }, now);
-    if (uptimeDaysEl && trackingStart <= now) {
-      const trackingDays = Math.max(0, (now - trackingStart) / 86400000);
-      uptimeDaysEl.textContent = trackingDays.toFixed(1);
-    }
-    
-    // Update service cards with historical progress bars
-    document.querySelectorAll('.svc-card').forEach(function (card) {
-      const name = card.dataset.name;
-      if (!name) return;
-      
-      const svc = projectedServices.find(function (s) { return s.name === name; });
-      if (!svc) return;
-      
-      // Set CSS custom property for progress bar width
-      if (Number.isFinite(svc.uptimePct)) {
-        card.style.setProperty('--uptime-pct', svc.uptimePct + '%');
-      } else {
-        card.style.removeProperty('--uptime-pct');
+      try { hero3d = r[0].mount(fig, o); }
+      catch (e) {
+        // The full pipeline (bloom, MSAA targets) failed on this GPU: try the plain renderer.
+        if (window.console) console.warn('3D rack: full mode failed (' + (e && e.message) + '), trying lite');
+        o.lite = true;
+        hero3d = r[0].mount(fig, o);
       }
-    });
+      var old = fig.querySelector('.r3-off'); if (old) old.remove();
+      sent3d = {};
+      feed3d();
+    }).catch(function (e) { off3d(fig, 'it failed to start (' + ((e && e.message) || 'unknown error') + ').'); });
   }
-  
-  async function fetchUptimeData() {
-    const controller = new AbortController();
-    const timeout = setTimeout(function () { controller.abort(); }, 5000);
-    try {
-      const res = await fetch(UPTIME_API, { signal: controller.signal });
-      
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      
-      const data = await res.json();
-      const responseTime = new Date(data.timestamp).getTime();
-      sampleReceivedAt = Date.now();
-      if (!Number.isFinite(responseTime) || responseTime > sampleReceivedAt + 60000
-        || sampleReceivedAt - responseTime > 900000) throw new Error('Stale uptime response');
-      uptimeSample = data;
-      applyUptimeData(data);
-    } catch (err) {
-      console.warn('Uptime fetch failed:', err.message);
-      clearUptimeDisplay();
-    } finally {
-      clearTimeout(timeout);
+
+  function tickClock() { setText($('heroClock'), istTime(new Date()) + ' IST'); }
+  // Sparkline: the average probe round-trip of each check this browser has seen (last 40).
+  function drawSpark() {
+    var svg = $('heroSpark'); if (!svg) return;
+    var pts = [];
+    try { pts = JSON.parse(localStorage.getItem('bf_rtt') || '[]'); } catch (e) {}
+    pts = pts.filter(function (p) { return p && typeof p[1] === 'number'; }).slice(-40);
+    if (pts.length < 2) { setText($('heroSparkCap'), pts.length ? 'round-trip ' + pts[0][1] + 'ms' : 'round-trip · warming up'); return; }
+    var max = Math.max.apply(null, pts.map(function (p) { return p[1]; })) * 1.15 || 1;
+    var w = 200, h = 36, step = w / (pts.length - 1), d = '';
+    pts.forEach(function (p, i) { d += (i ? 'L' : 'M') + (i * step).toFixed(1) + ' ' + (h - 2 - (p[1] / max) * (h - 6)).toFixed(1); });
+    svg.querySelector('.sp-line').setAttribute('d', d);
+    svg.querySelector('.sp-area').setAttribute('d', d + 'L' + w + ' ' + h + 'L0 ' + h + 'Z');
+    setText($('heroSparkCap'), 'round-trip ' + pts[pts.length - 1][1] + 'ms');
+  }
+  function recordRtt(avg) {
+    var pts = [];
+    try { pts = JSON.parse(localStorage.getItem('bf_rtt') || '[]'); } catch (e) {}
+    pts.push([Date.now(), avg]);
+    // Keep the last 40 checks from the past 6 hours.
+    pts = pts.filter(function (p) { return Date.now() - p[0] < 6 * 3600000; }).slice(-40);
+    try { localStorage.setItem('bf_rtt', JSON.stringify(pts)); } catch (e) {}
+    drawSpark();
+  }
+  // The chassis leans toward the cursor, eased; it settles back when the cursor leaves.
+  function tilt() {
+    var body = $('heroBody'), wrap = $('heroRack');
+    if (!body || !window.matchMedia || !matchMedia('(pointer: fine)').matches) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var rest = [6, -14], goal = rest.slice(), cur = rest.slice(), raf = 0;
+    function frame() {
+      cur[0] += (goal[0] - cur[0]) * 0.08; cur[1] += (goal[1] - cur[1]) * 0.08;
+      body.style.setProperty('--rx', cur[0].toFixed(2) + 'deg');
+      body.style.setProperty('--ry', cur[1].toFixed(2) + 'deg');
+      raf = Math.abs(goal[0] - cur[0]) + Math.abs(goal[1] - cur[1]) > 0.02 ? requestAnimationFrame(frame) : 0;
     }
-  }
-  
-  // Fetch historical uptime data
-  fetchUptimeData();
-  
-  // Refresh every 2 minutes
-  setInterval(fetchUptimeData, 120000);
-  setInterval(function () {
-    if (uptimeSample) applyUptimeData(uptimeSample);
-  }, 1000);
-})();
-
-// ── Scroll Progress ───────────────────────────────────────
-(function () {
-  const bar = document.getElementById('progressBar');
-  if (!bar) return;
-  let frame = 0;
-
-  function update() {
-    frame = 0;
-    const scrollTop = window.scrollY;
-    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-    const progress = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
-    bar.style.width = progress + '%';
-  }
-
-  window.addEventListener('scroll', function () {
-    if (!frame) frame = requestAnimationFrame(update);
-  }, { passive: true });
-  window.addEventListener('resize', function () {
-    if (!frame) frame = requestAnimationFrame(update);
-  }, { passive: true });
-  update();
-})();
-
-// ── Mouse Glow ────────────────────────────────────────────
-(function () {
-  const glow = document.getElementById('mouseGlow');
-  if (!glow || window.matchMedia('(hover: none)').matches) return;
-  
-  document.addEventListener('mousemove', function (e) {
-    glow.style.left = e.clientX + 'px';
-    glow.style.top = e.clientY + 'px';
-  }, { passive: true });
-})();
-
-// ── Navbar Scroll ─────────────────────────────────────────
-(function () {
-  const navbar = document.getElementById('navbar');
-  const hamburger = document.getElementById('hamburger');
-  const menu = document.getElementById('mobileMenu');
-  
-  if (navbar) {
-    window.addEventListener('scroll', function () {
-      navbar.classList.toggle('scrolled', window.scrollY > 50);
+    function aim(x, y) { goal = [y, x]; if (!raf) raf = requestAnimationFrame(frame); }
+    document.addEventListener('pointermove', function (e) {
+      if (window.innerWidth <= 900) return;
+      var r = wrap.getBoundingClientRect();
+      var nx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
+      var ny = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
+      aim(Math.max(-1, Math.min(1, ny)) * -10 + 4, Math.max(-1, Math.min(1, nx)) * 22 - 6);
     }, { passive: true });
+    document.addEventListener('pointerleave', function () { aim(rest[1], rest[0]); });
   }
-  
-  if (hamburger && menu) {
-    const links = menu.querySelectorAll('.mobile-link');
 
-    function closeMenu(restoreFocus) {
-      hamburger.classList.remove('open');
-      menu.classList.remove('open');
-      menu.setAttribute('aria-hidden', 'true');
-      menu.inert = true;
-      hamburger.setAttribute('aria-expanded', 'false');
-      document.body.style.overflow = '';
-      if (restoreFocus) hamburger.focus();
+  function renderUnit(s) {
+    var host = s.host || (s.key + '.bytefort.xyz');
+    var a;
+    if (s.link === false) a = el('div', 'unit');
+    else {
+      a = el('a', 'unit');
+      a.href = 'https://' + (s.host ? s.host.split('/')[0] : host) + (s.path || '/');
+      a.rel = 'noopener';
     }
+    a.dataset.key = s.key;
+    if (s.access === 'lan') a.title = 'Only reachable at home or over NetBird';
 
-    hamburger.addEventListener('click', function () {
-      const open = hamburger.classList.toggle('open');
-      menu.classList.toggle('open', open);
-      menu.setAttribute('aria-hidden', String(!open));
-      menu.inert = !open;
-      hamburger.setAttribute('aria-expanded', String(open));
-      document.body.style.overflow = open ? 'hidden' : '';
-      if (open && links.length) links[0].focus();
-    });
-    
-    links.forEach(function (link) {
-      link.addEventListener('click', function () {
-        closeMenu(true);
-      });
-    });
-    
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && menu.classList.contains('open')) {
-        closeMenu(true);
-      } else if (e.key === 'Tab' && menu.classList.contains('open') && links.length) {
-        const first = links[0];
-        const last = links[links.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    });
+    var led = el('span', s.probe ? 'led' : 'led home');
+    led.setAttribute('aria-hidden', 'true');
+    a.appendChild(led);
 
-    window.addEventListener('resize', function () {
-      if (window.matchMedia('(min-width: 769px)').matches && menu.classList.contains('open')) {
-        closeMenu(false);
-      }
-    }, { passive: true });
+    var id = el('div', 'u-id');
+    id.appendChild(el('span', 'u-name', s.name));
+    var badgeWrap = el('span', 'u-badge');
+    badgeWrap.appendChild(el('b', 'badge ' + BADGE[s.access][0], BADGE[s.access][1]));
+    id.appendChild(badgeWrap);
+    id.appendChild(el('span', 'u-host', host));
+    var note = el('span', 'u-note');
+    note.hidden = true;
+    id.appendChild(note);
+    a.appendChild(id);
+
+    a.appendChild(el('p', 'u-desc', s.desc));
+
+    var st = el('span', s.probe ? 'u-state' : 'u-state home');
+    var word = el('span', null, s.probe ? 'checking' : (s.idle || 'home only'));
+    var sub = el('small');
+    st.appendChild(word);
+    st.appendChild(sub);
+    a.appendChild(st);
+
+    units[s.key] = { root: a, led: led, state: st, word: word, sub: sub, note: note };
+    return a;
   }
-})();
 
-// ── Hero Canvas Particles ─────────────────────────────────
-(function () {
-  const canvas = document.getElementById('heroCanvas');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  
-  let particles = [];
-  let mouse = { x: -1000, y: -1000 };
-  let w, h, dpr;
-  let animId;
-  let lastTime = 0;
-  let resizing = false;
-  
-  function resize() {
-    const oldW = w;
-    const oldH = h;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    w = canvas.offsetWidth;
-    h = canvas.offsetHeight;
-    if (!w || !h) return;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    resizeParticles(oldW, oldH);
+  function setFilter(id) {
+    state.filter = id;
+    document.querySelectorAll('.tab').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.filter === id ? 'true' : 'false');
+    });
+    document.querySelectorAll('.shelf').forEach(function (g) {
+      g.hidden = id !== 'all' && g.dataset.cat !== id;
+    });
   }
-  
-  function resizeParticles(oldW, oldH) {
-    const count = Math.min(80, Math.floor((w * h) / 15000));
-    if (particles.length === count) {
-      if (oldW && oldH) {
-        const scaleX = w / oldW;
-        const scaleY = h / oldH;
-        particles.forEach(function (p) {
-          p.x *= scaleX;
-          p.y *= scaleY;
-        });
+
+  // ── Maintenance helpers ────────────────────────────────────
+  // Which keys are under maintenance now, with their expected return (ms or NaN).
+  function maintenanceMap() {
+    var m = state.maint, out = {};
+    if (!m || !m.enabled) return withProbeMaintenance(out);
+    var svcTimes = m.services && typeof m.services === 'object' ? m.services : {};
+    var restore = m.estimatedRestore ? Date.parse(m.estimatedRestore) : NaN;
+    if (m.targetServices !== 'partial') {
+      SERVICES.forEach(function (s) { out[s.key] = restore; });
+      return out;
+    }
+    var keys = (m.affectedServices || []).slice();
+    Object.keys(svcTimes).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
+    keys.forEach(function (k) { out[canon(k)] = svcTimes[k] ? Date.parse(svcTimes[k]) : restore; });
+    return withProbeMaintenance(out);
+  }
+
+  // The status API also sees Envoy's per-service maintenance page (503), even when the
+  // site's maintenance record does not list that service (or has already expired it).
+  function withProbeMaintenance(out) {
+    SERVICES.forEach(function (s) {
+      if (s.probe && state.metrics[s.probe] === 'maintenance' && !has(out, s.key)) out[s.key] = NaN;
+    });
+    return out;
+  }
+
+  function untilShort(t) {
+    if (isNaN(t)) return 'back soon';
+    var left = t - Date.now();
+    return left > 0 ? 'back in ' + fmtLeft(left) + ' · ~' + istTime(new Date(t)) + ' IST' : 'running a little over';
+  }
+
+  // ── Paint everything from state ────────────────────────────
+  function paint() {
+    var maint = maintenanceMap();
+    var known = 0, online = 0, offline = 0, inMaint = 0;
+
+    SERVICES.forEach(function (s) {
+      var u = units[s.key];
+      var kind, word;
+      var v = s.probe ? state.metrics[s.probe] : null;
+      if (has(maint, s.key)) { kind = 'wait'; word = 'maintenance'; inMaint++; }
+      else if (s.probe) {
+        if (v === 'online') { kind = 'on'; word = 'online'; }
+        else if (v === 'offline') { kind = 'down'; word = 'down'; }
+        else if (s.access === 'lan' && state.metricsOk) { kind = ''; word = 'no reading'; }
+        else { kind = ''; word = 'checking'; }
+      } else { kind = 'home'; word = s.idle || 'home only'; }
+      if (s.probe) {
+        if (v) known++;
+        if (v === 'online' && kind !== 'wait') online++;
+        if (kind === 'down') offline++;
       }
-      particles.forEach(function (p) {
-        if (p.x > w) p.x = Math.random() * w;
-        if (p.y > h) p.y = Math.random() * h;
-      });
+      setClass(u.led, 'led' + (kind ? ' ' + kind : ''));
+      setClass(u.state, 'u-state' + (kind ? ' ' + kind : ''));
+      setText(u.word, word);
+      u.root.classList.toggle('is-on', kind === 'on');
+      u.root.classList.toggle('is-down', kind === 'down');
+      u.root.classList.toggle('is-wait', kind === 'wait');
+      if (kind === 'wait') { u.note.hidden = false; setText(u.note, untilShort(maint[s.key])); }
+      else u.note.hidden = true;
+      var pct = s.probe ? state.uptime[s.probe] : null;
+      var subText = typeof pct === 'number' ? pctText(pct) + '% up' : '';
+      if (s.access === 'lan' && s.probe) subText = !v && state.metricsOk ? 'inside check stale' : subText ? subText + ' · from inside' : 'checked from inside';
+      setText(u.sub, subText);
+    });
+
+    // Only services the status API reports count; a probe not reported yet is not "down".
+    setText($('statOnline'), known ? online + '/' + known : '—');
+
+    var m = state.maint, text, kind2;
+    var fullMaint = m && m.enabled && m.targetServices !== 'partial';
+    var narrow = window.innerWidth < 520;
+    if (fullMaint || (m && m.enabled && m.scheduled)) { text = 'maintenance'; kind2 = 'wait'; }
+    else if (state.metricsOk === null && !Object.keys(state.metrics).length) { text = 'warming up'; kind2 = ''; }
+    else if (offline > 0) { text = offline + ' down'; kind2 = 'down'; }
+    else if (inMaint > 0) { text = narrow ? inMaint + ' in maint.' : 'all good · ' + inMaint + ' in maintenance'; kind2 = 'wait'; }
+    else { text = narrow ? 'all good' : 'all lights green'; kind2 = 'on'; }
+    setClass($('lampLed'), 'led' + (kind2 ? ' ' + kind2 : ''));
+    setText($('lampText'), text);
+
+    paintHero();
+    paintMaintNotice(maint);
+    paintSchedule();
+    paintOverlayCountdown();
+  }
+
+  function paintMaintNotice(maint) {
+    var box = $('maintNotice');
+    var keys = Object.keys(maint);
+    var m = state.maint;
+    if (m && m.enabled && m.targetServices !== 'partial') {
+      box.textContent = '';
+      box.appendChild(el('p', 'st', 'The whole rack is getting worked on'));
+      var ul = el('ul'), li = el('li');
+      li.appendChild(el('b', null, m.message || 'The whole homelab'));
+      li.appendChild(el('span', 't', untilShort(m.estimatedRestore ? Date.parse(m.estimatedRestore) : NaN)));
+      ul.appendChild(li);
+      box.appendChild(ul);
+      box.hidden = false;
       return;
     }
-    particles = [];
-    for (let i = 0; i < count; i++) {
-      particles.push({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        r: Math.random() * 1.5 + 0.5
+    if (!keys.length) { box.hidden = true; return; }
+    box.textContent = '';
+    box.appendChild(el('p', 'st', keys.length === 1 ? 'On the workbench' : keys.length + ' units on the workbench'));
+    var list = el('ul');
+    keys.sort(function (a, b) {
+      var x = maint[a], y = maint[b];
+      return (isNaN(x) ? Infinity : x) - (isNaN(y) ? Infinity : y);
+    }).forEach(function (k) {
+      var li2 = el('li');
+      li2.appendChild(el('b', null, nameOf(k)));
+      li2.appendChild(el('span', 't', untilShort(maint[k])));
+      list.appendChild(li2);
+    });
+    box.appendChild(list);
+    box.hidden = false;
+  }
+
+  function paintSchedule() {
+    var p = $('maintSchedule');
+    var m = state.maint;
+    var sch = m && m.schedule;
+    var start = sch && sch.nextStart ? new Date(sch.nextStart) : null;
+    var end = sch && sch.nextEnd ? new Date(sch.nextEnd) : null;
+    if (!start || isNaN(start) || !end || isNaN(end)) { p.hidden = true; return; }
+    var now = Date.now(), label, text;
+    var live = !!(m.enabled && m.scheduled);
+    if (live || (now >= start.getTime() && now < end.getTime())) {
+      label = 'scheduled maintenance now';
+      text = 'until about ' + istTime(end) + ' IST. Units restart one at a time, a few minutes each.';
+    } else {
+      label = 'next scheduled maintenance';
+      text = istDay(start) + ', ' + istTime(start) + '–' + istTime(end) + ' IST' + (sch.summary ? ' · ' + sch.summary : '');
+    }
+    if (p.dataset.v === label + text) return;
+    p.dataset.v = label + text;
+    p.textContent = '';
+    p.appendChild(el('span', 'lb', label));
+    p.appendChild(document.createTextNode(' ' + text));
+    p.classList.toggle('soon', live || start.getTime() - now < 24 * 3600000);
+    p.hidden = false;
+  }
+
+  // ── Full-screen notice: full maintenance, or sent here from a service ──
+  var redirectedFrom = new URLSearchParams(location.search).get('service');
+  var overlay = $('maintOverlay');
+  var card = overlay.querySelector('.fix-card');
+  var bot = $('maintBot');
+  var dismissedFor = null;
+  var overlayEnd = NaN;
+  var returnFocus = null;
+  var turboTimer = null;
+
+  function showOverlay() {
+    if (!overlay.hidden) return;
+    returnFocus = document.activeElement;
+    overlay.hidden = false;
+    $('maintClose').focus();
+  }
+  function hideOverlay() {
+    if (overlay.hidden) return;
+    overlay.hidden = true;
+    if (returnFocus && returnFocus.focus) returnFocus.focus();
+  }
+  function dismiss() { dismissedFor = state.maint && state.maint.activatedAt; hideOverlay(); }
+  $('maintClose').addEventListener('click', dismiss);
+  overlay.addEventListener('click', function (e) { if (e.target === overlay) dismiss(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.hidden) dismiss(); });
+  // Tap the robot: it works faster for a few seconds.
+  bot.addEventListener('click', function () {
+    card.classList.add('turbo');
+    clearTimeout(turboTimer);
+    turboTimer = setTimeout(function () { card.classList.remove('turbo'); }, 3000);
+  });
+
+  function updateOverlay() {
+    var m = state.maint;
+    if (!m || !m.enabled) { hideOverlay(); return; }
+    var affected = m.affectedServices || [];
+    var svcTimes = m.services || {};
+    var full = m.targetServices !== 'partial';
+    var fromAffected = redirectedFrom && (full || affected.map(canon).indexOf(canon(redirectedFrom)) !== -1 || svcTimes[redirectedFrom]);
+    if (!full && !fromAffected) { hideOverlay(); return; }
+    if (dismissedFor && dismissedFor === m.activatedAt) return;
+    var svc = fromAffected ? byKey(redirectedFrom) : null;
+    setText($('maintTitle'), svc ? svc.name + ' is on the workbench' : (m.scheduled ? 'Scheduled tinkering' : 'The rack is on the workbench'));
+    setText($('maintMsg'), m.message || 'A robot is fixing things. It will all be back shortly.');
+    var until = svc && svcTimes[redirectedFrom] ? svcTimes[redirectedFrom] : m.estimatedRestore;
+    overlayEnd = until ? Date.parse(until) : NaN;
+    paintOverlayCountdown();
+    showOverlay();
+  }
+
+  var lastFlip = '';
+  function paintOverlayCountdown() {
+    var c = $('maintCountdown'), cap = $('maintCap');
+    if (overlay.hidden) return;
+    var left = overlayEnd - Date.now();
+    var over = !isNaN(overlayEnd) && left <= 0;
+    card.classList.toggle('over', over);
+    var digits;
+    if (isNaN(overlayEnd)) digits = null;
+    else {
+      var t = Math.max(0, left);
+      digits = [Math.floor(t / 3600000), Math.floor((t % 3600000) / 60000), Math.floor((t % 60000) / 1000)].map(pad);
+    }
+    var key = digits ? digits.join(':') : '';
+    if (key !== lastFlip) {
+      lastFlip = key;
+      c.textContent = '';
+      c.hidden = !digits;
+      if (digits) digits.forEach(function (d, i) {
+        if (i) c.appendChild(el('i', null, ':'));
+        c.appendChild(el('span', null, d));
       });
     }
+    setText(cap, isNaN(overlayEnd) ? 'back soon' : over
+      ? 'running a little over (was due ' + istTime(new Date(overlayEnd)) + ' IST) · the robot is sweating'
+      : 'back about ' + istTime(new Date(overlayEnd)) + ' IST');
   }
-  
-  function draw(now) {
-    if (!lastTime) lastTime = now;
-    const dt = Math.min((now - lastTime) / 16.67, 3);
-    lastTime = now;
-    
-    ctx.clearRect(0, 0, w, h);
-    
-    const maxDist = 120;
-    ctx.lineWidth = 0.5;
-    
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      
-      // Mouse repulsion
-      const dx = p.x - mouse.x;
-      const dy = p.y - mouse.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 100 && dist > 0) {
-        p.x += (dx / dist) * 2;
-        p.y += (dy / dist) * 2;
-      }
-      
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      
-      if (p.x < 0) { p.x = 0; p.vx *= -1; }
-      if (p.x > w) { p.x = w; p.vx *= -1; }
-      if (p.y < 0) { p.y = 0; p.vy *= -1; }
-      if (p.y > h) { p.y = h; p.vy *= -1; }
-    }
-    
-    // Draw connections
-    for (let i = 0; i < particles.length; i++) {
-      for (let j = i + 1; j < particles.length; j++) {
-        const dx = particles[i].x - particles[j].x;
-        const dy = particles[i].y - particles[j].y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < maxDist) {
-          const alpha = (1 - dist / maxDist) * 0.15;
-          ctx.strokeStyle = 'rgba(103, 232, 249, ' + alpha + ')';
-          ctx.beginPath();
-          ctx.moveTo(particles[i].x, particles[i].y);
-          ctx.lineTo(particles[j].x, particles[j].y);
-          ctx.stroke();
-        }
-      }
-    }
-    
-    // Draw particles
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      ctx.fillStyle = 'rgba(103, 232, 249, 0.5)';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    
-    animId = requestAnimationFrame(draw);
+
+  // ── Fetchers ───────────────────────────────────────────────
+  function getJSON(url, ms) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, ms || 10000) : null;
+    return fetch(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }, function (e) { if (timer) clearTimeout(timer); throw e; });
   }
-  
-  canvas.parentElement.addEventListener('mousemove', function (e) {
-    const rect = canvas.getBoundingClientRect();
-    mouse.x = e.clientX - rect.left;
-    mouse.y = e.clientY - rect.top;
-  });
-  
-  canvas.parentElement.addEventListener('mouseleave', function () {
-    mouse.x = -1000;
-    mouse.y = -1000;
-  });
-  
-  // Only run if hero is in viewport
-  var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (entry.isIntersecting && !reducedMotion && !resizing) {
-        if (!animId) {
-          resize();
-          lastTime = 0;
-          draw(0);
+
+  function loadMetrics() {
+    return getJSON(METRICS_URL, 12000).then(function (d) {
+      var next = {}, lat = {}, sum = 0, n = 0;
+      (d.services || []).forEach(function (s) {
+        // 'unknown' (the inside feed is stale) is no reading, not down.
+        if (!s || !s.name || s.status === 'unknown') return;
+        next[s.name] = s.status === 'online' || s.status === 'maintenance' ? s.status : 'offline';
+        if (typeof s.latency === 'number') {
+          lat[s.name] = s.latency;
+          // The sparkline is the internet round-trip; inside checks are LAN-fast.
+          if (s.status === 'online' && s.source !== 'inside') { sum += s.latency; n++; }
         }
+      });
+      state.metrics = next;
+      state.latency = lat;
+      if (n) recordRtt(Math.round(sum / n));
+      state.metricsOk = true;
+      $('apiNotice').hidden = true;
+      setText($('checkedAt'), 'lights checked ' + istTime(new Date(d.timestamp || Date.now())) + ' IST');
+    }).catch(function () {
+      state.metricsOk = false;
+      $('apiNotice').hidden = false;
+    }).then(paint);
+  }
+
+  function loadUptime() {
+    return getJSON(UPTIME_URL, 12000).then(function (d) {
+      var map = {}, sum = 0, n = 0;
+      (d.services || []).forEach(function (s) {
+        if (typeof s.uptimePct === 'number' && isFinite(s.uptimePct)) {
+          map[s.name] = s.uptimePct;
+          if (SERVICES.some(function (x) { return x.probe === s.name; })) { sum += s.uptimePct; n++; }
+        }
+      });
+      state.uptime = map;
+      if (n) {
+        setText($('statUptime'), pctText(sum / n) + '%');
+        var since = d.trackingStartedAt ? new Date(d.trackingStartedAt) : null;
+        setText($('statUptimeLabel'), since && !isNaN(since) ? 'since ' + ist(since, { day: 'numeric', month: 'short' }) : 'uptime');
       } else {
-        if (animId) {
-          cancelAnimationFrame(animId);
-          animId = null;
-        }
+        setText($('statUptime'), '—');
+        setText($('statUptimeLabel'), 'uptime (just started counting)');
       }
-    });
-  }, { threshold: 0.1 });
-  
-  observer.observe(canvas.parentElement);
-  
-  // Throttled resize — no jank during zoom or window resize
-  window.addEventListener('resize', function () {
-    if (resizing) return;
-    resizing = true;
-    if (animId) {
-      cancelAnimationFrame(animId);
-      animId = null;
-    }
-    requestAnimationFrame(function () {
-      resize();
-      resizing = false;
-      if (!reducedMotion && w && h && canvas.parentElement) {
-        var r = canvas.parentElement.getBoundingClientRect();
-        var inView = r.bottom > 0 && r.top < window.innerHeight;
-        if (inView) {
-          lastTime = 0;
-          draw(0);
-        }
-      }
-    });
-  });
-})();
+    }).catch(function () {}).then(paint);
+  }
 
-// ── Scroll Reveal ───────────────────────────────────────
-(function () {
-  const reveals = document.querySelectorAll('.reveal-up:not(.svc-card)');
-  if (!reveals.length) return;
-  
-  const observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (entry.isIntersecting) {
-        const delay = Math.min(parseInt(entry.target.dataset.index || 0, 10) % 6, 5) * 80;
-        setTimeout(function () {
-          entry.target.classList.add('visible');
-        }, delay);
-        observer.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
-  
-  reveals.forEach(function (el, i) {
-    if (!el.dataset.index) el.dataset.index = i;
-    observer.observe(el);
-  });
-})();
+  function loadMaint() {
+    return getJSON(MAINT_URL, 8000).then(function (d) {
+      state.maint = d;
+      updateOverlay();
+    }).catch(function () {}).then(paint);
+  }
 
-// ── Spec Card Mouse Tracking ────────────────────────────
-(function () {
-  if (window.matchMedia('(hover: none)').matches) return;
-  const cards = document.querySelectorAll('.spec-card');
-  cards.forEach(function (card) {
-    card.addEventListener('mousemove', function (e) {
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mouse-x', (e.clientX - rect.left) + 'px');
-      card.style.setProperty('--mouse-y', (e.clientY - rect.top) + 'px');
-    });
-  });
+  // ── Start ──────────────────────────────────────────────────
+  renderRack();
+  boot3d();  // deferred script: the DOM is ready, and starting now shortens the wait
+  paint();
+  loadMaint();
+  loadMetrics();
+  loadUptime();
+  setInterval(function () { if (!document.hidden) loadMaint(); }, 30000);
+  setInterval(function () { if (!document.hidden) loadMetrics(); }, 60000);
+  setInterval(function () { if (!document.hidden) loadUptime(); }, 300000);
+  // Countdowns tick every second without refetching.
+  setInterval(function () { if (!document.hidden && Object.keys(maintenanceMap()).length) paint(); }, 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { loadMaint(); loadMetrics(); } });
+  window.addEventListener('resize', paint);
 })();

@@ -3,252 +3,157 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>bytefort.xyz — Self-Hosted Services</title>
-  <meta name="description" content="9 self-hosted services on bare metal hardware. Zero cloud." />
+  <title>bytefort · the rack, live</title>
+  <meta name="description" content="Every service in the bytefort homelab, drawn as the rack it runs in, with live status: media, home automation, security, monitoring and automation, self-hosted on bare metal." />
+  <link rel="canonical" href="https://bytefort.xyz/" />
+  <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)" />
+  <meta name="color-scheme" content="light dark" />
+  <script>/* theme before first paint: saved choice, else the system setting */try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script>/* 3D rack likely: hide the flat rack while it loads so it never flashes */try{var c=document.createElement('canvas'),g=window.ResizeObserver&&(!(navigator.connection&&navigator.connection.saveData)||/[?&]3d=1/.test(location.search))&&c.getContext('webgl2');if(g){document.documentElement.classList.add('want3d');var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}}catch(e){}</script>
+  <meta name="robots" content="index, follow" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bytefort.xyz" />
+  <meta property="og:title" content="bytefort · the rack, live" />
+  <meta property="og:description" content="Every service in the bytefort homelab with live status, self-hosted on bare metal." />
+  <meta property="og:url" content="https://bytefort.xyz/" />
+  <meta name="twitter:card" content="summary" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://api.bytefort.xyz" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/shell.js" defer></script>
+  <script src="/catalog.js" defer></script>
+  <script src="/script.js" defer></script>
 </head>
 <body>
 
-<div class="mouse-glow" id="mouseGlow"></div>
-<div class="progress-bar" id="progressBar"></div>
+<a class="skip" href="#main">Skip to content</a>
 
-<!-- NAVBAR -->
-<nav id="navbar">
-  <div class="nav-inner">
-    <a href="#" class="nav-logo">
-      <span class="logo-bracket">[</span>bf<span class="logo-bracket">]</span><span class="logo-tld">.xyz</span>
+<header class="bar">
+  <div class="shell bar-in">
+    <a class="logo" href="#top" aria-label="bytefort, back to top">
+      <span class="logo-box" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="logo-word">bytefort</span>
     </a>
-    <div class="nav-right">
-      <div class="nav-status" id="navStatus">
-        <span class="status-dot" id="navDot"></span>
-        <span class="status-text" id="navText">CHECKING</span>
-      </div>
-       <button class="hamburger" id="hamburger" aria-label="Menu" aria-controls="mobileMenu" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
-    </div>
+    <nav class="links" aria-label="Primary">
+      <a href="#rack">Services</a>
+      <a href="#guts">Platform</a>
+      <a href="#iron">Hardware</a>
+      <a href="/status">Status</a>
+      <a href="/deployments">Deployments</a>
+    </nav>
+    <button class="mode" type="button" id="themeToggle" aria-label="Switch to dark mode" title="Switch to dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
+    <div class="lamp" id="lamp" role="status" aria-live="polite"><span class="led" id="lampLed"></span><span id="lampText">warming up</span></div>
   </div>
-</nav>
+</header>
 
-<!-- MOBILE MENU -->
-<div class="mobile-menu" id="mobileMenu" aria-hidden="true" inert>
-  <ul>
-    <li><a href="#services" class="mobile-link">Services</a></li>
-    <li><a href="#specs" class="mobile-link">Specs</a></li>
-    <li><a href="#about" class="mobile-link">About</a></li>
-  </ul>
-  <div class="mobile-status"><span class="status-dot"></span><span>All systems operational</span></div>
-</div>
+<main id="main">
 
-<!-- HERO -->
-<section class="s-hero">
-  <canvas id="heroCanvas"></canvas>
-  <div class="hero-orb hero-orb--1"></div>
-  <div class="hero-orb hero-orb--2"></div>
-  <div class="hero-content">
-    <div class="hero-eyebrow reveal-up">
-      <span class="status-dot"></span>
-      <span class="mono">// SELF-HOSTED SERVICES</span>
+<section class="intro" id="top">
+  <div class="shell intro-grid">
+    <div>
+      <p class="kicker">a homelab in a rack · at home · on all the time</p>
+      <h1>Everything I run,<br><span class="hl">blinking live.</span></h1>
+      <p class="blurb">Media, home automation, security, monitoring and automation, on three Dell servers in a rack at home. Every light below is checked from the internet right now, and the home-only ones from inside the house.</p>
     </div>
-    <h1 class="hero-name reveal-up">
-      <span class="gradient-text">SERVICES</span>
-    </h1>
-    <p class="hero-desc reveal-up"><span class="typed-text" id="typedText"></span></p>
-    <div class="hero-stats reveal-up">
-      <div class="hs-item">
-        <span class="hs-num mono" id="svcCount">—</span>
-        <span class="hs-label mono">Services</span>
+    <figure class="hero-rack" id="heroRack" aria-label="Live rack: every public service, checked from the internet">
+     <div class="hr-body" id="heroBody">
+      <div class="hr-top">
+        <span class="hr-brand"><i class="led on" aria-hidden="true"></i>bf-rack · live</span>
+        <span class="hr-clock mono" id="heroClock">--:-- IST</span>
       </div>
-      <div class="hs-sep"></div>
-      <div class="hs-item">
-        <span class="hs-num mono" id="uptimeDays">—</span>
-        <span class="hs-label mono">Days Tracked</span>
+      <div class="hr-lcd">
+        <div><span class="lcd-k">services</span><span class="lcd-v" id="statServices">—</span></div>
+        <div><span class="lcd-k">up now</span><span class="lcd-v ok" id="statOnline">—</span></div>
+        <div><span class="lcd-k" id="statUptimeLabel">uptime</span><span class="lcd-v" id="statUptime">—</span></div>
       </div>
-      <div class="hs-sep"></div>
-      <div class="hs-item">
-        <div style="display:flex;align-items:baseline;gap:0.05em"><span class="hs-num mono" id="uptimePct">—</span><span class="hs-suf mono" id="uptimeSuf" hidden>%</span></div>
-        <span class="hs-label mono">Estimated Uptime</span>
+      <div class="hr-blades" id="heroBlades"></div>
+      <div class="hr-spark">
+        <svg id="heroSpark" viewBox="0 0 200 36" preserveAspectRatio="none" aria-hidden="true"><path class="sp-area" d=""/><path class="sp-line" d=""/></svg>
+        <span class="mono" id="heroSparkCap">round-trip · warming up</span>
+      </div>
+     </div>
+    </figure>
+  </div>
+  </div>
+  <div class="shell">
+    <div class="strip" id="maintNotice" role="status" aria-live="polite" hidden></div>
+    <p class="strip strip-sched" id="maintSchedule" hidden></p>
+    <p class="strip strip-api" id="apiNotice" hidden>Can't reach the status service right now. The lights show their last known state.</p>
+  </div>
+</section>
+
+<section class="sect" id="rack" aria-labelledby="rackTitle">
+  <div class="shell">
+    <div class="sect-head">
+      <h2 id="rackTitle" data-u="U01 · services">The rack</h2>
+      <div class="key" aria-label="Legend">
+        <span><b class="badge b-public">open</b> anyone</span>
+        <span><b class="badge b-signin">sso</b> sign in first</span>
+        <span><b class="badge b-lan">home</b> LAN or NetBird only</span>
       </div>
     </div>
-    <div class="hero-actions reveal-up">
-      <a href="#services" class="btn-primary">View Services</a>
-      <button class="btn-outline" id="checkBtn">Refresh Status</button>
+    <div class="tabs" role="group" aria-label="Show shelf" id="filters"></div>
+    <div id="shelves"></div>
+  </div>
+</section>
+
+<section class="sect sect-dark" id="guts" aria-labelledby="gutsTitle">
+  <div class="shell">
+    <div class="sect-head" data-reveal><h2 id="gutsTitle" data-u="U02 · platform">The guts</h2><p class="note">What the services stand on. None of it faces the internet.</p></div>
+    <ol class="guts" id="platformGrid" data-reveal></ol>
+  </div>
+</section>
+
+<section class="sect" id="iron" aria-labelledby="ironTitle">
+  <div class="shell">
+    <div class="sect-head" data-reveal><h2 id="ironTitle" data-u="U03 · hardware">The iron</h2><p class="note">Real numbers, read off the machines.</p></div>
+    <div class="iron" data-reveal>
+      <div class="spec"><span class="spec-n">2×</span><span class="spec-t">Dell PowerEdge R720</span><span class="spec-d">Proxmox VE cluster. Guests hop between them live.</span></div>
+      <div class="spec"><span class="spec-n">64</span><span class="spec-t">threads · 4× Xeon E5-2650</span><span class="spec-d">32 cores across both hosts.</span></div>
+      <div class="spec"><span class="spec-n">384<small>GB</small></span><span class="spec-t">DDR3 ECC</span><span class="spec-d">Error-correcting server memory.</span></div>
+      <div class="spec"><span class="spec-n">ZFS</span><span class="spec-t">TrueNAS + PERC RAID</span><span class="spec-d">A third R720 holds the disks and the cluster's tie-break vote.</span></div>
+      <div class="spec"><span class="spec-n">10G</span><span class="spec-t">core · two ISPs</span><span class="spec-d">Standby 1G path. A dead ISP fails over on its own.</span></div>
+      <div class="spec"><span class="spec-n">~430<small>W</small></span><span class="spec-t">at the wall</span><span class="spec-d">Both hypervisors, from their iDRACs, 24/7.</span></div>
     </div>
   </div>
 </section>
 
-<!-- SERVICES -->
-<section class="s-services" id="services">
-  <div class="container">
-    <div class="section-header">
-      <span class="section-tag mono reveal-up">01</span>
-      <h2 class="section-title reveal-up">Active Services</h2>
-      <p class="section-sub reveal-up">Running on bare metal. Zero cloud dependency.</p>
-    </div>
-    <div class="offline-banner" id="offlineBanner">
-      <span class="status-dot offline"></span>
-      <span id="offlineMsg">Connection lost — showing last known status</span>
-    </div>
-    <div class="filter-bar" role="group" aria-label="Filter by category">
-      <button class="filter-btn active" data-filter="all">All</button>
-      <button class="filter-btn" data-filter="infrastructure">Infrastructure</button>
-      <button class="filter-btn" data-filter="media">Media</button>
-      <button class="filter-btn" data-filter="network">Network</button>
-    </div>
-    <div class="services-grid" id="servicesGrid"></div>
-  </div>
-</section>
+</main>
 
-<!-- TECH STACK MARQUEE -->
-<section class="s-marquee">
-  <div class="marquee-track">
-    <div class="marquee-content">
-      <span>VMware</span><span class="marquee-sep">◆</span>
-      <span>Cloudflare</span><span class="marquee-sep">◆</span>
-      <span>Debian</span><span class="marquee-sep">◆</span>
-      <span>Docker</span><span class="marquee-sep">◆</span>
-      <span>Jellyfin</span><span class="marquee-sep">◆</span>
-      <span>Authentik</span><span class="marquee-sep">◆</span>
-      <span>qBittorrent</span><span class="marquee-sep">◆</span>
-      <span>Radarr</span><span class="marquee-sep">◆</span>
-      <span>Sonarr</span><span class="marquee-sep">◆</span>
-      <span>Nginx</span><span class="marquee-sep">◆</span>
-      <span>Linux</span><span class="marquee-sep">◆</span>
-      <span>Git</span><span class="marquee-sep">◆</span>
-      <span>VMware</span><span class="marquee-sep">◆</span>
-      <span>Cloudflare</span><span class="marquee-sep">◆</span>
-      <span>Debian</span><span class="marquee-sep">◆</span>
-      <span>Docker</span><span class="marquee-sep">◆</span>
-      <span>Jellyfin</span><span class="marquee-sep">◆</span>
-      <span>Authentik</span><span class="marquee-sep">◆</span>
-      <span>qBittorrent</span><span class="marquee-sep">◆</span>
-      <span>Radarr</span><span class="marquee-sep">◆</span>
-      <span>Sonarr</span><span class="marquee-sep">◆</span>
-      <span>Nginx</span><span class="marquee-sep">◆</span>
-      <span>Linux</span><span class="marquee-sep">◆</span>
-      <span>Git</span><span class="marquee-sep">◆</span>
-    </div>
-  </div>
-</section>
-
-<!-- SPECS -->
-<section class="s-specs" id="specs">
-  <div class="container">
-    <div class="section-header">
-      <span class="section-tag mono reveal-up">02</span>
-      <h2 class="section-title reveal-up">Hardware Specs</h2>
-      <p class="section-sub reveal-up">Enterprise-grade bare metal, running 24/7.</p>
-    </div>
-    <div class="specs-grid">
-      <div class="spec-card reveal-up">
-        <div class="spec-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
-        </div>
-        <h3 class="spec-title">CPU</h3>
-        <p class="spec-value mono">2x Xeon E5-2650</p>
-        <p class="spec-desc">16 Cores / 32 Threads Total</p>
-      </div>
-      <div class="spec-card reveal-up">
-        <div class="spec-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 19v-8a2 2 0 012-2h8a2 2 0 012 2v8"/><rect x="2" y="19" width="20" height="4" rx="1"/><path d="M8 10v0"/><path d="M12 10v0"/><path d="M16 10v0"/></svg>
-        </div>
-        <h3 class="spec-title">Memory</h3>
-        <p class="spec-value mono">64GB DDR3 ECC</p>
-        <p class="spec-desc">Error-Correcting Server RAM</p>
-      </div>
-      <div class="spec-card reveal-up">
-        <div class="spec-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="12" x2="6" y2="12.01"/><line x1="10" y1="12" x2="10" y2="12.01"/></svg>
-        </div>
-        <h3 class="spec-title">Storage</h3>
-        <p class="spec-value mono">4.76TB VMFS</p>
-        <p class="spec-desc">Enterprise RAID Array</p>
-      </div>
-      <div class="spec-card reveal-up">
-        <div class="spec-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 9h3v3H7z"/><path d="M14 9h3v3h-3z"/><path d="M7 16h3v3H7z"/></svg>
-        </div>
-        <h3 class="spec-title">Hypervisor</h3>
-        <p class="spec-value mono">VMware ESXi</p>
-        <p class="spec-desc">Virtualization Layer</p>
-      </div>
-      <div class="spec-card reveal-up">
-        <div class="spec-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
-        </div>
-        <h3 class="spec-title">Network</h3>
-        <p class="spec-value mono">Cloudflare Tunnel</p>
-        <p class="spec-desc">Zero open ports, global CDN</p>
-      </div>
-      <div class="spec-card reveal-up">
-        <div class="spec-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-        </div>
-        <h3 class="spec-title">Power</h3>
-        <p class="spec-value mono">~65W Idle</p>
-        <p class="spec-desc">24/7 always-on efficiency</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ABOUT / ABOUT -->
-<section class="s-about" id="about">
-  <div class="container">
-    <div class="about-content">
-      <div class="section-header about-header">
-        <span class="section-tag mono reveal-up">03</span>
-        <h2 class="section-title reveal-up">About This Setup</h2>
-      </div>
-      <div class="about-grid">
-        <div class="about-card reveal-up">
-          <h3>Why Self-Host?</h3>
-          <p>Full control over data, privacy, and performance. No vendor lock-in, no unexpected price hikes, no terms of service changes. My infrastructure, my rules.</p>
-        </div>
-        <div class="about-card reveal-up">
-          <h3>Bare Metal</h3>
-          <p>Running on a Dell PowerEdge R720 server with dual Xeon processors. No virtualization overhead — every service gets direct hardware access when needed.</p>
-        </div>
-        <div class="about-card reveal-up">
-          <h3>Zero Cloud</h3>
-          <p>All services run on-premise. Cloudflare Tunnel provides secure internet access without opening any ports. Data never leaves my hardware unless I route it.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- CTA -->
-<section class="s-cta">
-  <div class="container">
-    <div class="cta-content">
-      <h2 class="cta-title reveal-up">Always on. Always yours.</h2>
-      <p class="cta-sub reveal-up">Running on bare metal hardware. No vendor lock-in. No surprise bills. Just your infrastructure, working 24/7.</p>
-    </div>
-  </div>
-</section>
-
-<!-- FOOTER -->
-<footer class="site-footer">
-  <div class="container footer-inner">
-    <div class="footer-brand">
-      <span class="footer-logo mono"><span class="logo-bracket">[</span>bf<span class="logo-bracket">]</span><span class="logo-tld">.xyz</span></span>
-      <span class="footer-tag mono">// Self-hosted. Always on.</span>
-    </div>
-    <div class="footer-status">
-      <span class="status-dot" id="footDot"></span>
-      <span class="mono" id="footStatus">Checking...</span>
-    </div>
+<footer class="foot">
+  <div class="shell foot-in">
+    <span class="foot-word">bytefort<span>.xyz</span></span>
+    <nav aria-label="Footer"><a href="/status">Status</a><a href="/deployments">Deployments</a><a href="/status/feed.atom">Atom feed</a><a href="https://api.bytefort.xyz/metrics" rel="noopener">Status API</a></nav>
+    <span class="foot-meta" id="checkedAt"></span>
   </div>
 </footer>
 
-<!-- TOAST -->
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div class="fix" id="maintOverlay" role="dialog" aria-modal="true" aria-labelledby="maintTitle" aria-describedby="maintMsg" hidden>
+  <div class="fix-card">
+    <svg class="bot" id="maintBot" viewBox="0 0 220 150" aria-hidden="true">
+      <rect x="20" y="20" width="90" height="120" rx="6" class="r-frame"/>
+      <rect x="30" y="32" width="70" height="16" rx="3" class="r-unit"/><circle cx="40" cy="40" r="3" class="r-led a"/>
+      <rect x="44" y="56" width="70" height="16" rx="3" class="r-unit r-out"/><circle cx="54" cy="64" r="3" class="r-led w"/>
+      <rect x="30" y="80" width="70" height="16" rx="3" class="r-unit"/><circle cx="40" cy="88" r="3" class="r-led b"/>
+      <rect x="30" y="104" width="70" height="16" rx="3" class="r-unit"/><circle cx="40" cy="112" r="3" class="r-led a"/>
+      <g class="robot"><rect x="140" y="52" width="44" height="36" rx="9" class="r-body"/><circle cx="153" cy="68" r="4" class="r-eye"/><circle cx="171" cy="68" r="4" class="r-eye"/><path d="M155 79q7 5 14 0" class="r-mouth"/><line x1="162" y1="52" x2="162" y2="40" class="r-ant"/><circle cx="162" cy="37" r="4" class="r-tip"/><rect x="146" y="88" width="32" height="30" rx="6" class="r-body"/><path d="M190 120h-40" class="r-floor"/></g>
+      <g class="arm"><line x1="146" y1="96" x2="122" y2="74" class="r-armln"/><rect x="108" y="64" width="18" height="8" rx="2" class="r-tool" transform="rotate(-35 117 68)"/></g>
+      <g class="sweat"><path d="M190 58q4 6 0 9q-4-3 0-9z"/></g>
+    </svg>
+    <h2 id="maintTitle">Under maintenance</h2>
+    <p id="maintMsg">The homelab is getting worked on.</p>
+    <div class="flip mono" id="maintCountdown" aria-live="off"></div>
+    <p class="flip-cap" id="maintCap"></p>
+    <button class="go" type="button" id="maintClose">Got it</button>
+  </div>
+</div>
 
-<script src="script.js"></script>
 </body>
 </html>

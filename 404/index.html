@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)"><meta name="color-scheme" content="light dark"><script>try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script><title>bytefort · nothing here</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff5b14'/%3E%3Crect x='5' y='4' width='22' height='24' rx='3.5' fill='%2317150f'/%3E%3Crect x='8' y='8' width='16' height='4' rx='1' fill='%23f3efe6'/%3E%3Crect x='8' y='14' width='16' height='4' rx='1' fill='%23f3efe6'/%3E%3Crect x='8' y='20' width='16' height='4' rx='1' fill='%23f3efe6'/%3E%3Ccircle cx='21.5' cy='10' r='1.3' fill='%2322c55e'/%3E%3Ccircle cx='21.5' cy='16' r='1.3' fill='%23ff5b14'/%3E%3Ccircle cx='21.5' cy='22' r='1.3' fill='%2322c55e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3efe6;--hi:#fffdf8;--ink:#17150f;--soft:#3d392f;--muted:#625d51;--orange:#ff5b14;--go:#22c55e;--wait:#f5b800;--d:'Bricolage Grotesque',system-ui,sans-serif;--m:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box}html,body{margin:0}
+body{min-height:100vh;background:var(--paper);color:var(--ink);font-family:var(--d);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 18px;background-image:radial-gradient(var(--dot) 1px,transparent 1.4px);background-size:22px 22px}
+.top{font-family:var(--m);font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.top .mode{margin-left:6px}.top b{font-family:var(--d);font-size:1.2rem;text-transform:none;letter-spacing:-.02em}
+.card{width:100%;max-width:560px;background:var(--hi);border:2px solid var(--ink);border-radius:22px;box-shadow:8px 8px 0 var(--orange);padding:24px 26px}
+svg{display:block;width:100%;max-width:300px;margin:0 auto 4px}
+.tag{display:inline-block;font-family:var(--m);font-size:.78rem;border:1.5px solid var(--ink);border-radius:999px;padding:3px 12px}
+h1{font-weight:800;font-size:2.2rem;line-height:1.05;letter-spacing:-.035em;margin:12px 0 10px}
+h1 span{background:var(--orange);color:#17150f;padding:0 .12em;border-radius:4px}
+p{color:var(--soft);font-size:1.02rem;line-height:1.5;margin:0 0 14px}
+code{font-family:var(--m);font-size:.9em;background:var(--dot);border-radius:5px;padding:1px 6px;word-break:break-all}
+ol{margin:0 0 16px;padding:0;list-style:none;counter-reset:s}
+ol li{counter-increment:s;position:relative;padding:10px 0 10px 40px;border-top:1.5px dashed var(--rule);color:var(--soft);line-height:1.45}
+ol li::before{content:counter(s);position:absolute;left:0;top:9px;width:26px;height:26px;border-radius:7px;background:var(--k);color:#f3efe6;font:600 .85rem/26px var(--m);text-align:center}
+ol li b{color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font:600 .9rem var(--m);color:var(--ink);text-decoration:none;border:2px solid var(--ink);border-radius:12px;padding:9px 16px;background:var(--hi);box-shadow:3px 3px 0 var(--shade);cursor:pointer}
+.btn.p{background:var(--orange);color:#17150f}.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.foot{font-family:var(--m);font-size:.74rem;color:var(--muted);margin-top:16px}
+.led{animation:b 1.3s steps(2) infinite}.led.s{animation-duration:2.1s}
+.bot{animation:bob 1.4s ease-in-out infinite;transform-origin:170px 120px}
+@keyframes b{50%{opacity:.25}}@keyframes bob{50%{transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* dark mode: system setting, or the saved choice (localStorage bf_theme) */
+:root{--k:#17150f;--dot:rgba(23,21,15,.09);--rule:rgba(23,21,15,.25);--frame:#17150f;--shade:#17150f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#191712;--hi:#24211a;--ink:#f1ebdd;--soft:#d4cdbd;--muted:#a59e8c;--go:#4ade80;--wait:#f5c542;--dot:rgba(241,235,221,.07);--rule:rgba(241,235,221,.22);--frame:#3a352b;--shade:#000}}
+:root[data-theme="dark"]{--paper:#191712;--hi:#24211a;--ink:#f1ebdd;--soft:#d4cdbd;--muted:#a59e8c;--go:#4ade80;--wait:#f5c542;--dot:rgba(241,235,221,.07);--rule:rgba(241,235,221,.22);--frame:#3a352b;--shade:#000}
+.mode{display:inline-grid;place-items:center;width:32px;height:32px;border:1.5px solid var(--ink);border-radius:9px;background:var(--hi);color:var(--ink);cursor:pointer;padding:0;box-shadow:2px 2px 0 var(--shade)}
+.mode svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.mode .i-moon{fill:currentColor;stroke:none}.mode .i-sun{display:none}
+:root[data-theme="dark"] .mode .i-moon{display:none}:root[data-theme="dark"] .mode .i-sun{display:inline}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mode .i-moon{display:none}:root:not([data-theme="light"]) .mode .i-sun{display:inline}}
+</style></head><body>
+<div class="top"><b>bytefort</b><span>the rack</span><button class="mode" type="button" id="themeToggle" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button></div>
+<main class="card">
+<svg viewBox="0 0 240 140" aria-hidden="true"><rect x="14" y="14" width="96" height="116" rx="7" style="fill:var(--frame)"/><g style="fill:var(--hi)"><rect x="24" y="26" width="76" height="16" rx="3"/><rect x="24" y="74" width="76" height="16" rx="3"/><rect x="24" y="98" width="76" height="16" rx="3"/></g><rect x="24" y="50" width="76" height="16" rx="3" fill="none" style="stroke:var(--hi)" stroke-width="1.5" stroke-dasharray="4 4"/><circle class="led" cx="90" cy="34" r="3.5" fill="#22c55e"/><circle class="led s" cx="90" cy="82" r="3.5" fill="#22c55e"/><circle class="led" cx="90" cy="106" r="3.5" fill="#22c55e"/><g class="bot"><line x1="170" y1="40" x2="170" y2="28" style="stroke:var(--ink)" stroke-width="3"/><circle cx="170" cy="25" r="4" fill="#f5b800" stroke="#17150f" stroke-width="2"/><rect x="148" y="40" width="44" height="36" rx="9" fill="#ff5b14" stroke="#17150f" stroke-width="3"/><circle cx="161" cy="56" r="4" fill="#17150f"/><circle cx="179" cy="56" r="4" fill="#17150f"/><path d="M162 69q8 -5 16 0" fill="none" stroke="#17150f" stroke-width="3" stroke-linecap="round"/><rect x="154" y="76" width="32" height="34" rx="6" fill="#ff5b14" stroke="#17150f" stroke-width="3"/><path d="M154 86l-14 -14M186 86l14 -14" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/><text x="200" y="40" font-family="ui-monospace,monospace" font-weight="700" font-size="22" style="fill:var(--ink)">?</text></g><path d="M120 130h110" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/></svg>
+<span class="tag">404 · empty slot</span>
+<h1>Nothing lives <span>here</span></h1>
+<p><code data-host data-path>this address</code> is not a page or a service on bytefort. The slot in the rack is empty.</p>
+<p>Check the address for a typo, or head back to the front page, which lists every service and whether it is up.</p>
+<div class="row"><a class="btn p" href="https://bytefort.xyz/">Go to bytefort.xyz</a><button class="btn" id="retry" type="button">Reload</button></div>
+<div class="foot">404 · not found</div>
+</main>
+<script>(function(){var h=location.hostname;if(!h)return;var e=document.querySelectorAll('[data-host]');for(var i=0;i<e.length;i++)e[i].textContent=h+(e[i].hasAttribute('data-path')?location.pathname:'');var r=document.getElementById('retry');if(r)r.onclick=function(){location.reload()}})()</script>
+<script>(function(){var b=document.getElementById('themeToggle'),r=document.documentElement;if(!b)return;function dark(){var t=r.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}function lab(){var d=dark();b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title=b.getAttribute('aria-label')}lab();b.onclick=function(){var n=dark()?'light':'dark';r.dataset.theme=n;try{localStorage.setItem('bf_theme',n)}catch(e){}lab()}})()</script>
+</body></html>

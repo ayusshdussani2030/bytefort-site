@@ -1,0 +1,39 @@
+# Checks for bytefort.xyz, on every push and pull request on every branch.
+# The k3s deployer in homelab-config (cloudflare/bytefort_site_deploy.py) only
+# deploys a commit of `maintenance` whose `site-checks` check run succeeded, and
+# then probes the service subdomains and rolls back if one broke. There is no
+# branch protection on this repo by the owner's choice: the gate is at deploy time.
+name: site-checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-checks-${{ github.ref }}-${{ github.sha }}
+jobs:
+  site-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Fetch the status worker (branch api) for the catalogue check
+        run: git fetch --no-tags --depth=1 origin api:refs/remotes/origin/api || echo "no api branch"
+      - name: Static checks (syntax, inline scripts, routes, assets, catalogue)
+        run: node --version && node ci/check.mjs
+      - name: Worker tests
+        run: |
+          # The live site branch tests its own worker; worker/ there is a stale copy of
+          # the status worker, whose real code and tests live on branch api.
+          if [ -d maintenance-worker ]; then dir=maintenance-worker; else dir=.; fi
+          tests=$(find "$dir" -name '*.test.mjs' -not -path '*/node_modules/*' | sort)
+          [ -n "$tests" ] || { echo "no tests"; exit 0; }
+          echo "$tests"
+          node --test $tests
+      - name: 3D hero bundle matches its source
+        if: hashFiles('build.sh') != ''
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          ./build.sh
+          git diff --exit-code -- rack3d.js || { echo "rack3d.js is not the build of src/rack3d.js: run ./build.sh and commit it"; exit 1; }
