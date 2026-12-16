@@ -131,9 +131,28 @@ async function checkTarget(target) {
   };
 }
 
+// A Worker invocation keeps at most 6 outbound connections open; the rest wait in a
+// queue while their timeout clock already runs. With 18 probes in one Promise.all the
+// last ones (Hermes Agent, 2026-12-16) measured that wait and hit 5 s while the service
+// answered in ms. Run them 6 at a time so each timer starts when its fetch can.
+const PROBE_CONCURRENCY = 6;
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  async function lane() {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return out;
+}
+
 async function checkAllHealth(env, cacheTtl) {
   const [probed, stored] = await Promise.all([
-    Promise.all(TARGETS.map(checkTarget)),
+    mapLimit(TARGETS, PROBE_CONCURRENCY, checkTarget),
     readInside(env && env.BYTEFORT_UPTIME, cacheTtl),
   ]);
   const results = [...probed, ...insideResults(stored, Date.now())];
