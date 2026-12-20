@@ -37,12 +37,13 @@ const TARGETS = [
 // CronJob bytefort-inside-probe) and writes KV 'inside' = {at, services: {name:
 // {status, latency}}}: names, states and timings only. If that feed is older than
 // INSIDE_STALE_MS the services read 'unknown', never 'up'.
-// The last five are not web pages behind Envoy and are probed directly: a DNS query
+// The last six are not web pages behind Envoy and are probed directly: a DNS query
 // to dns1/dns2, an NTP request to ntp1/ntp2, the DGX model server's /health, the
 // sectest VM's SSH banner, and Checkmk's "Twingate connector" service (the
-// connector listens on nothing; its own log says whether it is Online).
+// connector listens on nothing; its own log says whether it is Online), and the
+// Playwright MCP gate's token-free /healthz on VM 182.
 const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Lidarr', 'Bazarr', 'qBittorrent', 'Proxmox Datacenter Manager', 'Fleet', 'Pi-hole', 'UniFi', 'GitLab',
-  'Internal DNS', 'NTP', 'DGX LLM', 'Security testing', 'Twingate'];
+  'Internal DNS', 'NTP', 'DGX LLM', 'Security testing', 'Twingate', 'Playwright MCP'];
 const INSIDE_KEY = 'inside';
 const INSIDE_STALE_MS = 12 * 60000;
 const ALL_NAMES = [...TARGETS.map((t) => t.name), ...INSIDE];
