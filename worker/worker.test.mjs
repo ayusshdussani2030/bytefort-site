@@ -422,7 +422,7 @@ test('whole homelab down: cloud probes show the outage, inside services go unkno
   const pub = m.services.filter((s) => s.source === 'internet');
   const lan = m.services.filter((s) => s.source === 'inside');
   assert.ok(pub.length >= 10 && pub.every((s) => s.status === 'offline'));
-  assert.ok(lan.length === 11 && lan.every((s) => s.status === 'unknown' && !s.healthy));
+  assert.ok(lan.length === 16 && lan.every((s) => s.status === 'unknown' && !s.healthy));
   assert.equal(m.status, 'degraded');
   assert.equal(m.overallUptime, 0);
   const hist = await h.history();
