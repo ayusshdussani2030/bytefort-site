@@ -155,11 +155,32 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
+// One slow answer is not an outage: Hermes Agent's /api/health stalls past 5 s for a moment
+// while the agent works (one lone 5-minute "outage" about once a day, 2026-12-17..19, while
+// it normally answers in ~0.1 s). When only a few probes fail, each gets one more try right
+// away. When many fail it is a real outage (or the edge), and retrying would only add
+// subrequests, so the result stands.
+const RECHECK_MAX = 3;
+
+async function recheckLoneFailures(probed) {
+  const failed = probed
+    .map((result, i) => ({ result, i }))
+    .filter(({ result }) => !result.healthy && result.status !== 'maintenance');
+  if (failed.length === 0 || failed.length > RECHECK_MAX) return probed;
+  const out = [...probed];
+  await Promise.all(failed.map(async ({ i }) => {
+    const again = await checkTarget(TARGETS[i]);
+    if (again.healthy || again.status === 'maintenance') out[i] = again;
+  }));
+  return out;
+}
+
 async function checkAllHealth(env, cacheTtl) {
-  const [probed, stored] = await Promise.all([
+  const [firstPass, stored] = await Promise.all([
     mapLimit(TARGETS, PROBE_CONCURRENCY, checkTarget),
     readInside(env && env.BYTEFORT_UPTIME, cacheTtl),
   ]);
+  const probed = await recheckLoneFailures(firstPass);
   const results = [...probed, ...insideResults(stored, Date.now())];
   // 'unknown' (a stale inside feed) is neither up nor down.
   const known = results.filter((result) => result.status !== 'unknown');
