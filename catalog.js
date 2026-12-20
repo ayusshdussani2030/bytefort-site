@@ -50,7 +50,6 @@
     { key: 'code', name: 'code-server', cat: 'dev', access: 'signin', probe: 'code-server', desc: 'VS Code in the browser.' },
     { key: 'gitlab', name: 'GitLab', cat: 'dev', access: 'lan', probe: 'GitLab', desc: 'Backup mirror of every GitHub repository.' },
     { key: 'hermes', name: 'Hermes Agent', cat: 'dev', access: 'signin', probe: 'Hermes Agent', desc: 'Personal AI agent (Nous Research Hermes) on a locked-down VM, thinking with an open model on the DGX Spark. Talk to it in Instagram DMs; it browses the web on its own screen, like an agent mode, and you can watch or take over from anywhere after signing in.' },
-    { key: 'playwright', name: 'Playwright MCP', cat: 'dev', access: 'lan', probe: 'Playwright MCP', link: false, host: 'playwright.lab.internal:8930', desc: 'A headless Chromium that AI agents drive over MCP (Microsoft\'s Playwright MCP) on a locked-down VM: it can reach the internet but nothing on the home network, and only Hermes and the homelab\'s own agents hold its key.' },
     { key: 'llm', name: 'DGX LLM', cat: 'dev', access: 'lan', probe: 'DGX LLM', link: false, host: 'dgx-spark.lab.internal:8000', desc: 'NVIDIA Nemotron 3.5 Super (120B) served by vLLM on the DGX Spark: a private OpenAI-style API for Hermes and the security-testing box.' }
   ];
 
