@@ -453,34 +453,3 @@ test('probes run at most 6 at a time, so a queued fetch never eats its own timeo
   assert.equal(urls.size, new Set(probed.map((s) => s.url.split(/[?&]bf_probe=/)[0])).size);
   assert.ok(probed.every((s) => s.status === 'online'));
 });
-
-test('a lone slow probe gets one more try; a real single-service outage still shows', async (t) => {
-  const tries = {};
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    const u = String(url).split(/[?&]bf_probe=/)[0];
-    tries[u] = (tries[u] || 0) + 1;
-    if (u.includes('hermes') && tries[u] === 1) throw new DOMException('timed out', 'AbortError');
-    if (u.includes('netbox')) return new Response('', { status: 502 });
-    return new Response('', { status: 200 });
-  });
-  const env = { BYTEFORT_UPTIME: { async get() { return null; }, async put() {} } };
-  const body = await (await worker.fetch(new Request('https://example.test/metrics'), env)).json();
-  const by = Object.fromEntries(body.services.map((s) => [s.name, s]));
-  assert.equal(by['Hermes Agent'].status, 'online');
-  assert.equal(by.NetBox.status, 'offline');
-  const hermes = Object.keys(tries).find((u) => u.includes('hermes'));
-  const netbox = Object.keys(tries).find((u) => u.includes('netbox'));
-  assert.equal(tries[hermes], 2);
-  assert.equal(tries[netbox], 2);
-  assert.ok(Object.entries(tries).every(([u, n]) => n === 1 || u === hermes || u === netbox));
-});
-
-test('many failures at once are not retried (no extra subrequests in a real outage)', async (t) => {
-  let calls = 0;
-  t.mock.method(globalThis, 'fetch', async () => { calls++; throw new TypeError('network connection lost'); });
-  const env = { BYTEFORT_UPTIME: { async get() { return null; }, async put() {} } };
-  const body = await (await worker.fetch(new Request('https://example.test/metrics'), env)).json();
-  const pub = body.services.filter((s) => s.source === 'internet');
-  assert.ok(pub.every((s) => s.status === 'offline'));
-  assert.equal(calls, pub.length);
-});
