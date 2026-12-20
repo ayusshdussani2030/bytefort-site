@@ -14,7 +14,7 @@
   var SERVICES = [
     { key: 'auth', name: 'Authentik', cat: 'access', access: 'public', probe: 'Authentik', desc: 'Single sign-on and passkeys for every service here. Runs twice, one server per node, so either can sign you in.' },
     { key: 'vault', name: 'Vaultwarden', cat: 'access', access: 'public', probe: 'Vaultwarden', desc: 'Family password manager, with a cloud standby that takes over if home goes down.' },
-    { key: 'twingate', name: 'Twingate', cat: 'access', access: 'signin', probe: null, link: false, host: 'twingate connector', idle: 'not checked', desc: 'Zero-trust remote access connector, a second way in beside NetBird.' },
+    { key: 'twingate', name: 'Twingate', cat: 'access', access: 'signin', probe: 'Twingate', link: false, host: 'twingate connector', desc: 'Zero-trust remote access connector, a second way in beside NetBird. Shown up only while the connector itself reports Online.' },
     { key: 'netbird', name: 'NetBird', cat: 'access', access: 'public', probe: 'Netbird', desc: 'WireGuard mesh VPN: the way into the LAN-only services from anywhere.' },
 
     { key: 'jellyfin', name: 'Jellyfin', cat: 'media', access: 'public', probe: 'Jellyfin', desc: 'Movies and TV, streamed privately with hardware transcoding.' },
@@ -38,18 +38,19 @@
     { key: 'netbox', name: 'NetBox', cat: 'ops', access: 'signin', probe: 'NetBox', desc: 'Source of truth for devices, addresses and cabling.' },
     { key: 'pdm', name: 'Proxmox Datacenter Manager', cat: 'ops', access: 'lan', probe: 'Proxmox Datacenter Manager', desc: 'One view of both Proxmox hosts.' },
     { key: 'fleet', name: 'Fleet', cat: 'ops', access: 'lan', probe: 'Fleet', desc: 'Device management and inventory for the family computers.' },
+    { key: 'sectest', name: 'Security testing', cat: 'ops', access: 'lan', probe: 'Security testing', link: false, host: 'sectest VM', desc: 'Scanners and an AI agent (on the DGX model) that test the homelab\'s own security. Every command is checked against a scope that allows only the owner\'s own systems.' },
 
     { key: 'speedtest', name: 'Speed Test', cat: 'network', access: 'signin', probe: 'Speed Test', desc: 'Measure your connection to the homelab.' },
     { key: 'pihole', name: 'Pi-hole', cat: 'network', access: 'lan', probe: 'Pi-hole', desc: 'Network-wide ad blocking, in a high-availability pair.' },
     { key: 'unifi', name: 'UniFi', cat: 'network', access: 'lan', probe: 'UniFi', desc: 'Wi-Fi access points.' },
-    { key: 'dns', name: 'Internal DNS', cat: 'network', access: 'lan', probe: null, link: false, host: 'dns1 · dns2 .lab.internal', desc: 'A pair of Unbound resolvers: every server finds every other by name.' },
-    { key: 'ntp', name: 'Time (NTP)', cat: 'network', access: 'lan', probe: null, link: false, host: 'ntp1 · ntp2 .lab.internal', desc: 'Two chrony time servers that every server, switch and iDRAC keeps its clock by.' },
+    { key: 'dns', name: 'Internal DNS', cat: 'network', access: 'lan', probe: 'Internal DNS', link: false, host: 'dns1 · dns2 .lab.internal', desc: 'A pair of Unbound resolvers: every server finds every other by name.' },
+    { key: 'ntp', name: 'Time (NTP)', cat: 'network', access: 'lan', probe: 'NTP', link: false, host: 'ntp1 · ntp2 .lab.internal', desc: 'Two chrony time servers that every server, switch and iDRAC keeps its clock by.' },
 
     { key: 'n8n', name: 'n8n', cat: 'dev', access: 'signin', probe: 'n8n', desc: 'Workflow automation: daily digests, alerts and audits.' },
     { key: 'code', name: 'code-server', cat: 'dev', access: 'signin', probe: 'code-server', desc: 'VS Code in the browser.' },
     { key: 'gitlab', name: 'GitLab', cat: 'dev', access: 'lan', probe: 'GitLab', desc: 'Backup mirror of every GitHub repository.' },
     { key: 'hermes', name: 'Hermes Agent', cat: 'dev', access: 'signin', probe: 'Hermes Agent', desc: 'Personal AI agent (Nous Research Hermes) on a locked-down VM, thinking with an open model on the DGX Spark. Talk to it in Instagram DMs; it browses the web on its own screen, like an agent mode, and you can watch or take over from anywhere after signing in.' },
-    { key: 'llm', name: 'DGX LLM', cat: 'dev', access: 'lan', probe: null, link: false, host: 'dgx-spark.lab.internal:8000', idle: 'setting up', desc: 'NVIDIA Nemotron 3.5 Super (120B) on the DGX Spark: a private OpenAI-style API for the agents.' }
+    { key: 'llm', name: 'DGX LLM', cat: 'dev', access: 'lan', probe: 'DGX LLM', link: false, host: 'dgx-spark.lab.internal:8000', desc: 'NVIDIA Nemotron 3.5 Super (120B) served by vLLM on the DGX Spark: a private OpenAI-style API for Hermes and the security-testing box.' }
   ];
 
   var CATS = [
