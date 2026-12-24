@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Status · bytefort</title>
 <meta name="description" content="Live status, daily uptime and incident history of the bytefort homelab services." />
 <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)" />
@@ -91,6 +91,12 @@
 @media (max-width:820px){.banner{grid-template-columns:minmax(0,1fr)}.inc{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){.group{padding:8px 8px 10px}.comp{padding:10px 10px 8px}.bar-d{width:6px}}
 </style>
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="bytefort" />
+<link rel="manifest" href="/app.webmanifest" />
+<link rel="stylesheet" href="/app.css" />
+<script src="/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -171,6 +177,7 @@
   </div>
 </footer>
 <script src="/shell.js"></script>
+<script src="/planned.js"></script>
 <script src="/catalog.js"></script>
 <script src="/status/status.js"></script>
 </body>

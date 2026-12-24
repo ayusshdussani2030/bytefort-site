@@ -111,7 +111,20 @@ function subdomainOf(hostname) {
 const NOTES_KEY = 'incidents:notes';
 const MAX_NOTES = 500;
 const NOTE_STATUS = ['investigating', 'identified', 'monitoring', 'resolved', 'scheduled', 'note'];
-const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/status/status.js']);
+// What is being worked on, as one visitor may see it: the agents' board (one item per
+// job) and the list sent whole. Items marked `owner` never leave the worker without the
+// admin password, not even their number.
+function workView(parts, detail) {
+  parts = parts.filter((p) => p && Array.isArray(p.items));
+  if (!parts.length) return null;
+  return {
+    updated: parts.map((p) => p.updated || '').sort().pop(),
+    signin: (parts.find((p) => p.signin) || {}).signin || null,
+    items: parts.flatMap((p) => p.items).filter((i) => i && (detail || !i.owner)),
+  };
+}
+
+const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/planned.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/app.css', '/app.js', '/app.webmanifest', '/icon-192.png', '/icon-512.png', '/status/status.js']);
 const HISTORY_URL = 'https://api.bytefort.xyz/history';
 
 async function getNotes(kv) {
@@ -361,8 +374,14 @@ async function handleRequest(req, env) {
         if (both && typeof both === 'object') snap = (detail ? both.detail : both.public) || null;
         if (!snap) snap = await kv.get(detail ? 'deploy:detail' : 'deploy:public', 'json');
       } catch (e) {}
+      // What the homelab's helpers are working on (homelab-config cloudflare/work_board.py
+      // and work_live.py).
+      let work = null;
+      try {
+        work = workView(await Promise.all(['work:board', 'work:live'].map((k) => kv.get(k, 'json'))), detail);
+      } catch (e) {}
       return json(
-        { snapshot: snap, serverTime: new Date().toISOString(), detail },
+        { snapshot: snap, work, serverTime: new Date().toISOString(), detail },
         200,
         { 'Cache-Control': 'no-store' }
       );

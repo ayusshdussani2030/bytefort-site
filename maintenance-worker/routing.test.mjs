@@ -177,3 +177,25 @@ test('deployments feed: one KV key holds both views, old keys still read', async
   r = await worker.fetch(new Request('https://bytefort.xyz/api/bf/deploys/detail', { headers: { 'X-BF-Secret': 'pw' } }), e);
   assert.equal((await r.json()).snapshot.v, 'det');
 });
+
+test('work list: owner items need the admin password, on every public answer', async () => {
+  const e = env(null);
+  const get = async (path, headers) => worker.fetch(new Request('https://bytefort.xyz' + path, { headers }), e);
+  assert.equal((await (await get('/api/bf/deploys')).json()).work, null);
+  await e.BYTEFORT_MAINT.put('work:live', JSON.stringify({ updated: '2026-12-24T14:30:00Z', signin: { up: true, text: 'ok', note: '' },
+    items: [{ state: 'running', title: 'Public thing' }, { state: 'running', title: 'Private thing', owner: true }] }));
+  const pub = await (await get('/api/bf/deploys')).text();
+  assert.ok(pub.includes('Public thing') && !pub.includes('Private thing') && !pub.includes('owner'));
+  const no = await get('/api/bf/deploys/detail', { 'X-BF-Secret': 'wrong' });
+  assert.equal(no.status, 401);
+  assert.ok(!(await no.text()).includes('Private thing'));
+  const det = await (await get('/api/bf/deploys/detail', { 'X-BF-Secret': 'pw' })).json();
+  assert.equal(det.work.items.length, 2);
+  // The agents' board joins the list, under the same rule.
+  await e.BYTEFORT_MAINT.put('work:board', JSON.stringify({ updated: '2026-12-24T15:00:00Z', budget: { writes: 3 },
+    items: [{ state: 'running', title: 'Board thing' }, { state: 'next', title: 'Private board thing', owner: true }] }));
+  const both = (await (await get('/api/bf/deploys')).json()).work;
+  assert.deepEqual(both.items.map((i) => i.title), ['Board thing', 'Public thing']);
+  assert.equal(both.updated, '2026-12-24T15:00:00Z');
+  assert.equal(both.signin.text, 'ok');
+});

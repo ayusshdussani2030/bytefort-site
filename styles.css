@@ -526,3 +526,14 @@ p { text-wrap: pretty; }
 @media (max-width: 900px) {
   .is-3d .r3-stage, .want3d .hero-rack:not(.is-3d)::before { height: clamp(420px, 62vh, 560px); margin: -10px -12px 0; }
 }
+
+/* ── Scheduled maintenance banner (planned.js), every page ── */
+.planned { background: var(--t-wait); color: var(--ink); border-bottom: var(--edge); padding: 12px 0; font-size: .98rem; }
+.planned[hidden] { display: none; }
+.planned-t { margin: 0 0 6px; font-weight: 800; font-size: 1.08rem; }
+.planned ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.planned li { display: flex; flex-wrap: wrap; gap: 0 16px; border-top: 1px dashed var(--rule); padding-top: 4px; }
+.planned li.now { font-weight: 700; }
+.planned .when { font-family: var(--mono); font-size: .88rem; line-height: 1.7; min-width: 21.5em; }
+.planned-n { margin: 6px 0 0; font-size: .88rem; color: var(--ink-soft); }
+.planned-n a { color: inherit; font-weight: 700; }

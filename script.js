@@ -38,7 +38,8 @@
   function setClass(node, cls) { if (node && node.className !== cls) node.className = cls; }
   function pad(n) { return String(n).padStart(2, '0'); }
   function ist(d, opts) { return d.toLocaleString('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, opts)); }
-  function istTime(d) { return ist(d, { hour: '2-digit', minute: '2-digit', hour12: false }); }
+  // 12-hour clock on every page (owner, 2026-12-24): 9:30 PM
+  function istTime(d) { return d.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s/g, ' '); }
   function istDay(d) { return ist(d, { weekday: 'short', day: 'numeric', month: 'short' }); }
   function fmtLeft(ms) {
     var t = Math.max(0, Math.round(ms / 1000));
@@ -432,7 +433,7 @@
       text = 'until about ' + istTime(end) + ' IST. Units restart one at a time, a few minutes each.';
     } else {
       label = 'next scheduled maintenance';
-      text = istDay(start) + ', ' + istTime(start) + '–' + istTime(end) + ' IST' + (sch.summary ? ' · ' + sch.summary : '');
+      text = istDay(start) + ', ' + istTime(start) + ' – ' + istTime(end) + ' IST' + (sch.summary ? ' · ' + sch.summary : '');
     }
     if (p.dataset.v === label + text) return;
     p.dataset.v = label + text;
