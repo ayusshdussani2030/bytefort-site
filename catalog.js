@@ -14,7 +14,6 @@
   var SERVICES = [
     { key: 'auth', name: 'Authentik', cat: 'access', access: 'public', probe: 'Authentik', desc: 'Single sign-on and passkeys for every service here. Runs twice, one server per node, so either can sign you in.' },
     { key: 'vault', name: 'Vaultwarden', cat: 'access', access: 'public', probe: 'Vaultwarden', desc: 'Family password manager, with a cloud standby that takes over if home goes down.' },
-    { key: 'twingate', name: 'Twingate', cat: 'access', access: 'signin', probe: 'Twingate', link: false, host: 'twingate connector', desc: 'Zero-trust remote access connector, a second way in beside NetBird. Shown up only while the connector itself reports Online.' },
     { key: 'netbird', name: 'NetBird', cat: 'access', access: 'public', probe: 'Netbird', desc: 'WireGuard mesh VPN: the way into the LAN-only services from anywhere.' },
 
     { key: 'jellyfin', name: 'Jellyfin', cat: 'media', access: 'public', probe: 'Jellyfin', desc: 'Movies and TV, streamed privately with hardware transcoding.' },
