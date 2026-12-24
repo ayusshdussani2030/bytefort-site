@@ -24,7 +24,8 @@
     return n;
   }
   function ist(t, o) { return new Date(t).toLocaleString('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, o)); }
-  function time(t) { return ist(t, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+  // 12-hour clock (owner, 2026-12-24): 9:30 PM
+  function time(t) { return new Date(t).toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s/g, ' '); }
   var box = null, shown = '';
   function paint() {
     var list = current(WINDOWS, Date.now());
@@ -45,7 +46,7 @@
     inner.appendChild(el('p', 'planned-t', 'Scheduled maintenance'));
     list.forEach(function (w) {
       var li = el('li', w.now ? 'now' : null);
-      li.appendChild(el('span', 'when', ist(w.start, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time(w.start) + '–' + time(w.end) + ' IST'));
+      li.appendChild(el('span', 'when', ist(w.start, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time(w.start) + ' – ' + time(w.end) + ' IST'));
       li.appendChild(el('span', null, (w.now ? 'Now: ' : '') + w.what));
       ul.appendChild(li);
     });

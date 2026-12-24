@@ -534,5 +534,5 @@ p { text-wrap: pretty; }
 .planned ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .planned li { display: flex; flex-wrap: wrap; gap: 0 16px; border-top: 1px dashed var(--rule); padding-top: 4px; }
 .planned li.now { font-weight: 700; }
-.planned .when { font-family: var(--mono); font-size: .88rem; line-height: 1.7; min-width: 17.5em; }
+.planned .when { font-family: var(--mono); font-size: .88rem; line-height: 1.7; min-width: 21.5em; }
 .planned-n { margin: 6px 0 0; font-size: .88rem; color: var(--ink-soft); }
