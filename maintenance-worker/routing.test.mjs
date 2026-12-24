@@ -123,8 +123,24 @@ test('full maintenance redirects mapped services and shows the splash on the roo
       assert.notEqual(await r.text(), 'maint page', p + ' must work during full maintenance');
     }
     const st = await worker.fetch(new Request('https://bytefort.xyz/api/bf/maintenance/status'), env(state));
-    assert.equal((await st.json()).enabled, true);
+    const status = await st.json();
+    assert.equal(status.enabled, true);
+    assert.equal(status.manual, true);
   });
+});
+
+test('the status says whether /admin or the homelab switched maintenance on', async () => {
+  const until = new Date(Date.now() + 3600000).toISOString();
+  const states = [
+    [{ enabled: true, activatedBy: 'admin', targetServices: 'partial', affectedServices: ['frigate'] }, true],
+    [{ enabled: false, activatedBy: 'admin' }, false],
+    [{ enabled: true, activatedBy: 'homelab-maint', targetServices: 'partial', affectedServices: [], estimatedRestore: until }, false],
+    [{ enabled: true, activatedBy: 'homelab-svc-maint', targetServices: 'partial', affectedServices: ['n8n'], svcMaint: { n8n: until } }, false],
+  ];
+  for (const [state, manual] of states) {
+    const st = await (await worker.fetch(new Request('https://bytefort.xyz/api/bf/maintenance/status'), env(state))).json();
+    assert.equal(st.manual, manual, state.activatedBy + ' ' + state.enabled);
+  }
 });
 
 test('root host is served from assets, never from an origin', async () => {

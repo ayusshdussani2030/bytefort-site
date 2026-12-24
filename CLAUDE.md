@@ -87,6 +87,8 @@ Admin API routes (all under `/api/bf`, `X-BF-Secret` header required except `log
 
 Partial maintenance lets specific services through via `state.targetServices === 'partial'`: the worker matches the request's **subdomain** (`SUBDOMAIN_SERVICE_MAP` in `worker.js`, e.g. `jellyfin.bytefort.xyz` → `jellyfin`) against `state.affectedServices` — not the URL path, since services live on subdomains. Full maintenance blocks everything except `/admin`.
 
+The worker only sees visitors from outside, and only on the subdomains it routes. For everyone else (home Wi-Fi goes straight to Envoy, and most services have no route here) the front door at home follows the switch: homelab-config `guests/101-rsproxy/envoy/bf-maint.py sync` polls `/api/bf/maintenance/status` every 15 s and, while `manual` is true, serves the maintenance page for the affected services. Keep `manual`, `targetServices`, `affectedServices` (keys = subdomains), `message` and `estimatedRestore` in that answer.
+
 ## Deployments page (`/deployments`)
 
 **Owner rule (2026-12-24): one big bar at the top with one percentage and one end time, split by job like the iCloud storage bar, and a short legend (share of all work, how far, time left; at most five jobs, then "Other").** Everything else sits behind the closed "Details" line; put new information there, not beside the bar. `overall()` in the page works the bar out from the homelab jobs and running deploys (tests: `maintenance-worker/overall.test.mjs`). The maintenance banner is left off this page on purpose.
