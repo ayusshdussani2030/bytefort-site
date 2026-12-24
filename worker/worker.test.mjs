@@ -381,7 +381,7 @@ test('home-only services come from the inside feed and go unknown when it is sta
   assert.equal(sonarr.source, 'inside');
   assert.equal(sonarr.latency, 12);
   // A name the feed did not report reads unknown and does not make the site degraded.
-  assert.equal(m.services.find((s) => s.name === 'GitLab').status, 'unknown');
+  assert.equal(m.services.find((s) => s.name === 'UniFi').status, 'unknown');
   assert.equal(m.status, 'healthy');
   let up = await h.uptime();
   assert.equal(up.services.find((s) => s.name === 'Sonarr').source, 'inside');
@@ -422,7 +422,7 @@ test('whole homelab down: cloud probes show the outage, inside services go unkno
   const pub = m.services.filter((s) => s.source === 'internet');
   const lan = m.services.filter((s) => s.source === 'inside');
   assert.ok(pub.length >= 10 && pub.every((s) => s.status === 'offline'));
-  assert.ok(lan.length === 16 && lan.every((s) => s.status === 'unknown' && !s.healthy));
+  assert.ok(lan.length === 15 && lan.every((s) => s.status === 'unknown' && !s.healthy));
   assert.equal(m.status, 'degraded');
   assert.equal(m.overallUptime, 0);
   const hist = await h.history();
