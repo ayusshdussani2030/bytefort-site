@@ -394,6 +394,11 @@ async function handleRequest(req, env) {
         scheduled: state.activatedBy === 'homelab-maint',
         schedule: schedule,
         enabled: state.enabled,
+        // Switched on in /admin, not by the homelab. The front door at home (Envoy) reads
+        // this and puts its maintenance page on these services (homelab-config
+        // guests/101-rsproxy/envoy/bf-maint.py sync), because a visitor on the home
+        // network never passes through this worker.
+        manual: Boolean(state.enabled) && !HOMELAB_BY.includes(state.activatedBy),
         message: state.message,
         estimatedRestore: state.estimatedRestore,
         targetServices: state.targetServices,
