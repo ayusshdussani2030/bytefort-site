@@ -117,7 +117,7 @@ h1 span { background: var(--orange); color: #17150f; padding: 0 .12em; border-ra
     'use strict';
     function $(id) { return document.getElementById(id); }
     function pad(n) { return String(n).padStart(2, '0'); }
-    function istTime(d) { return d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }); }
+    function istTime(d) { return d.toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }); }
     var card = $('card'), endAt = NaN, last = '', bolts = 0, turboT = null;
 
     var svc = new URLSearchParams(location.search).get('service');

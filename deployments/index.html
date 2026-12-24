@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, nofollow" />
 <title>Deployments · bytefort</title>
 <meta name="description" content="Live status of homelab deployments." />
@@ -86,6 +86,12 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
 @media (max-width:820px){.hero,.grid2{grid-template-columns:1fr}.hide-sm{display:none}}
 @media (max-width:480px){.mini{width:44px}td.n{white-space:normal}.owner input{width:100%}.page td,.page th{padding:6px 4px}}
 </style>
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="bytefort" />
+<link rel="manifest" href="/app.webmanifest" />
+<link rel="stylesheet" href="/app.css" />
+<script src="/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>

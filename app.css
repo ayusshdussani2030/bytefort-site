@@ -1,0 +1,129 @@
+/* bytefort.xyz as an iPhone web app (Add to Home Screen), and the fit for every
+   iPhone screen, the iPhone Duo's two displays included. Loaded last on every page.
+   app.js puts these classes on <html>:
+     app           opened from the home screen (no Safari controls around it)
+     tabs-bottom   tab bar along the bottom
+     tabs-side     tab bar down the right edge (tabs-left: down the left edge)
+   Safe areas: each edge is read on its own. On the iPhone Duo the clock, camera and
+   controls sit in one 84 pt column at the side, so left and right are not the same. */
+
+:root {
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+}
+
+/* ── Everywhere, Safari included ── */
+.shell { padding-left: max(20px, var(--sa-l)); padding-right: max(20px, var(--sa-r)); }
+.bar { padding-top: var(--sa-t); }
+.foot { padding-bottom: calc(40px + var(--sa-b)); }
+.fix {
+  overflow: auto; align-items: safe center;
+  padding: max(18px, var(--sa-t)) max(18px, var(--sa-r)) max(18px, var(--sa-b)) max(18px, var(--sa-l));
+}
+a, button, input, summary { touch-action: manipulation; }
+
+/* iOS zooms the page into any field with text under 16px. */
+@media (pointer: coarse) {
+  .page input, .page select, .page textarea { font-size: 16px; }
+  .mode { width: 44px; height: 44px; }
+}
+/* A tapped card must not stay shifted after coming back from the service. */
+@media (hover: none) {
+  .unit:hover, .spec:hover, .tab:hover, .links a:hover { transform: none; }
+  .unit:hover { box-shadow: none; }
+  .unit:active { transform: translateX(4px); }
+}
+/* iPhone Duo opened (669 or 951 wide): an even number of columns, so nothing sits on the fold. */
+@media (min-width: 600px) and (max-width: 1000px) {
+  .iron { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .iron .spec:first-child { grid-row: auto; }
+  .iron .spec:first-child .spec-n { font-size: 4rem; }
+  .intro h1 { font-size: clamp(2.6rem, 5.4vw, 3.2rem); }
+}
+/* Header links beside the notch (iPhone sideways, in Safari): tighter, and they scroll if they must. */
+@media (min-width: 721px) and (max-width: 960px) {
+  .bar-in { gap: 12px; }
+  .links { min-width: 0; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .links::-webkit-scrollbar { display: none; }
+  .links a { flex: none; padding: 6px 9px; }
+}
+/* The job tables on /deployments fit without scrolling sideways. */
+@media (max-width: 600px) {
+  .page td.n { white-space: normal; }
+  .page h2 { flex-wrap: wrap; row-gap: 0; }
+}
+@media (max-width: 480px) {
+  .card { padding-left: 14px; padding-right: 14px; }
+  .page td, .page th { padding: 6px 3px; }
+}
+/* Short screens (any iPhone sideways, the Duo closed and sideways): the content first. */
+@media (max-height: 480px) {
+  html { scroll-padding-top: 16px; }
+  .bar { position: static; }
+  .fix-card .bot { width: 120px; }
+}
+@media (max-height: 700px) and (orientation: landscape) {
+  .intro, .page { padding-top: 26px; }
+  .sect { padding: 38px 0; }
+}
+
+/* ── Opened from the home screen ── */
+.tabbar { display: none; }
+.app { --tab-h: 56px; --tab-w: 72px; -webkit-tap-highlight-color: transparent; }
+.app body { min-height: 100vh; min-height: 100dvh; }
+
+.tabs-bottom .links, .tabs-side .links { display: none; }
+.tabs-bottom .bar-in, .tabs-side .bar-in { flex-wrap: nowrap; height: 60px; padding-top: 0; }
+.tabs-bottom .logo-word, .tabs-side .logo-word { display: inline; }
+.tabs-bottom .mode, .tabs-side .mode { margin-left: auto; }
+.tabs-bottom, .tabs-side { scroll-padding-top: calc(76px + var(--sa-t)); }
+
+.tabs-bottom .tabbar, .tabs-side .tabbar {
+  position: fixed; z-index: 60; display: flex; background: var(--paper);
+  view-transition-name: site-tabs; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.tabbar a {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: var(--muted); text-decoration: none; font-weight: 700; font-size: .72rem; line-height: 1.2;
+}
+.tabbar svg {
+  box-sizing: content-box; width: 22px; height: 22px; padding: 3px 14px; border-radius: 999px;
+  fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.tabbar a[aria-current] { color: var(--ink); }
+.tabbar a[aria-current] svg { background: var(--orange); color: var(--k); }
+.tabbar a:active svg { transform: translateY(1px); }
+.tabbar a:focus-visible { outline-offset: -3px; }
+::view-transition-group(site-tabs) { animation-duration: 0s; }
+
+.tabs-bottom .tabbar {
+  left: 0; right: 0; bottom: 0; height: calc(var(--tab-h) + var(--sa-b)); border-top: var(--edge);
+  padding: 0 max(8px, var(--sa-r)) var(--sa-b) max(8px, var(--sa-l));
+}
+.tabs-bottom body { padding-bottom: calc(var(--tab-h) + var(--sa-b)); }
+.tabs-bottom .foot, .tabs-side .foot { padding-bottom: 28px; }
+.tabs-bottom .toast { bottom: calc(var(--tab-h) + var(--sa-b) + 16px); }
+
+/* Side: beside a normal safe area (sideways iPhone), the tabs keep clear of the camera.
+   In the iPhone Duo's 84 pt column (.tabs-column) they use the column itself, low down,
+   under the clock and camera, like Apple's own apps. */
+.tabs-side { --rail: calc(var(--tab-w) + var(--sa-r)); }
+.tabs-side.tabs-left { --rail: calc(var(--tab-w) + var(--sa-l)); }
+.tabs-side.tabs-column { --rail: var(--sa-r); }
+.tabs-side.tabs-column.tabs-left { --rail: var(--sa-l); }
+.tabs-side .tabbar {
+  top: 0; bottom: 0; right: 0; width: var(--rail); flex-direction: column; justify-content: center; gap: 4px;
+  border-left: var(--edge); padding: var(--sa-t) var(--sa-r) var(--sa-b) 0;
+}
+.tabs-side.tabs-left .tabbar { right: auto; left: 0; border-left: 0; border-right: var(--edge); padding: var(--sa-t) 0 var(--sa-b) var(--sa-l); }
+.tabs-side.tabs-column .tabbar { padding-left: 0; padding-right: 0; }
+.tabs-side .tabbar a { flex: 0 1 60px; }
+.tabs-side body { padding-right: var(--rail); }
+.tabs-side .shell { padding-right: 20px; }
+.tabs-side.tabs-left body { padding-right: 0; padding-left: var(--rail); }
+.tabs-side.tabs-left .shell { padding-right: max(20px, var(--sa-r)); padding-left: 20px; }
+@media (min-height: 560px) {
+  .tabs-side.tabs-column .tabbar { justify-content: flex-end; padding-bottom: calc(var(--sa-b) + 8px); }
+}
