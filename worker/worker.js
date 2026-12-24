@@ -20,7 +20,6 @@ const TARGETS = [
   // app itself answers with 401 (expect), so nothing private is exposed.
   { name: 'Checkmk', url: 'https://monitoring.bytefort.xyz/cmk/check_mk/themes/facelift/images/favicon.ico', timeout: 5000, type: 'http' },
   { name: 'Wazuh', url: 'https://wazuh.bytefort.xyz/ui/favicons/favicon.ico', timeout: 5000, type: 'http' },
-  { name: 'Portainer', url: 'https://portainer.bytefort.xyz/api/system/version', timeout: 5000, type: 'http', expect: [401] },
   { name: 'NetBox', url: 'https://netbox.bytefort.xyz/static/netbox.ico', timeout: 5000, type: 'http' },
   { name: 'Frigate', url: 'https://frigate.bytefort.xyz/api/version', timeout: 5000, type: 'http', expect: [401] },
   { name: 'code-server', url: 'https://code.bytefort.xyz/_static/src/browser/media/favicon.ico', timeout: 5000, type: 'http' },
@@ -42,7 +41,7 @@ const TARGETS = [
 // sectest VM's SSH banner, and Checkmk's "Twingate connector" service (the
 // connector listens on nothing; its own log says whether it is Online), and the
 // Playwright MCP gate's token-free /healthz on VM 182.
-const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Lidarr', 'Bazarr', 'qBittorrent', 'Proxmox Datacenter Manager', 'Fleet', 'Pi-hole', 'UniFi', 'GitLab',
+const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Lidarr', 'Bazarr', 'qBittorrent', 'Fleet', 'Pi-hole', 'UniFi', 'GitLab',
   'Internal DNS', 'NTP', 'DGX LLM', 'Security testing', 'Twingate', 'Playwright MCP'];
 const INSIDE_KEY = 'inside';
 const INSIDE_STALE_MS = 12 * 60000;
