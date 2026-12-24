@@ -111,6 +111,14 @@ function subdomainOf(hostname) {
 const NOTES_KEY = 'incidents:notes';
 const MAX_NOTES = 500;
 const NOTE_STATUS = ['investigating', 'identified', 'monitoring', 'resolved', 'scheduled', 'note'];
+// The work list as one visitor may see it: items marked `owner` never leave the
+// worker without the admin password, not even their number.
+function workView(work, detail) {
+  if (!work || !Array.isArray(work.items)) return null;
+  if (detail) return work;
+  return { updated: work.updated, signin: work.signin || null, items: work.items.filter((i) => i && !i.owner) };
+}
+
 const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/planned.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/status/status.js']);
 const HISTORY_URL = 'https://api.bytefort.xyz/history';
 
@@ -361,8 +369,11 @@ async function handleRequest(req, env) {
         if (both && typeof both === 'object') snap = (detail ? both.detail : both.public) || null;
         if (!snap) snap = await kv.get(detail ? 'deploy:detail' : 'deploy:public', 'json');
       } catch (e) {}
+      // What the homelab's helpers are working on (homelab-config cloudflare/work_live.py).
+      let work = null;
+      try { work = workView(await kv.get('work:live', 'json'), detail); } catch (e) {}
       return json(
-        { snapshot: snap, serverTime: new Date().toISOString(), detail },
+        { snapshot: snap, work, serverTime: new Date().toISOString(), detail },
         200,
         { 'Cache-Control': 'no-store' }
       );

@@ -536,3 +536,4 @@ p { text-wrap: pretty; }
 .planned li.now { font-weight: 700; }
 .planned .when { font-family: var(--mono); font-size: .88rem; line-height: 1.7; min-width: 21.5em; }
 .planned-n { margin: 6px 0 0; font-size: .88rem; color: var(--ink-soft); }
+.planned-n a { color: inherit; font-weight: 700; }
