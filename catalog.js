@@ -34,9 +34,7 @@
 
     { key: 'monitoring', name: 'Checkmk', cat: 'ops', access: 'signin', probe: 'Checkmk', desc: 'Monitors every host, switch, disk and service; alerts feed the self-healer.' },
     { key: 'wazuh', name: 'Wazuh', cat: 'ops', access: 'signin', probe: 'Wazuh', desc: 'Security monitoring (SIEM) with an agent on every machine.' },
-    { key: 'portainer', name: 'Portainer', cat: 'ops', access: 'signin', probe: 'Portainer', desc: 'Containers across all the VMs.' },
     { key: 'netbox', name: 'NetBox', cat: 'ops', access: 'signin', probe: 'NetBox', desc: 'Source of truth for devices, addresses and cabling.' },
-    { key: 'pdm', name: 'Proxmox Datacenter Manager', cat: 'ops', access: 'lan', probe: 'Proxmox Datacenter Manager', desc: 'One view of both Proxmox hosts.' },
     { key: 'fleet', name: 'Fleet', cat: 'ops', access: 'lan', probe: 'Fleet', desc: 'Device management and inventory for the family computers.' },
     { key: 'sectest', name: 'Security testing', cat: 'ops', access: 'lan', probe: 'Security testing', link: false, host: 'sectest VM', desc: 'Scanners and an AI agent (on the DGX model) that test the homelab\'s own security. Every command is checked against a scope that allows only the owner\'s own systems.' },
 
