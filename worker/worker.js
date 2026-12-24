@@ -41,7 +41,7 @@ const TARGETS = [
 // sectest VM's SSH banner, and Checkmk's "Twingate connector" service (the
 // connector listens on nothing; its own log says whether it is Online), and the
 // Playwright MCP gate's token-free /healthz on VM 182.
-const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Lidarr', 'Bazarr', 'qBittorrent', 'Fleet', 'Pi-hole', 'UniFi', 'GitLab',
+const INSIDE = ['Sonarr', 'Radarr', 'Prowlarr', 'Lidarr', 'Bazarr', 'qBittorrent', 'Fleet', 'Pi-hole', 'UniFi',
   'Internal DNS', 'NTP', 'DGX LLM', 'Security testing', 'Twingate', 'Playwright MCP'];
 const INSIDE_KEY = 'inside';
 const INSIDE_STALE_MS = 12 * 60000;
