@@ -25,8 +25,9 @@
   function ist(d, o) { return new Date(d).toLocaleString('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, o)); }
   function fmtDay(key) { return ist(dayMs(key) + 3600000, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
   function fmtMonth(key) { return ist(dayMs(key + '-01') + 3600000, { month: 'long', year: 'numeric' }); }
-  function fmtTime(ms) { return ist(ms, { hour: '2-digit', minute: '2-digit', hour12: false }); }
-  function fmtWhen(ms) { return ist(ms, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }); }
+  // 12-hour clock on every page (owner, 2026-12-24): 9:30 PM
+  function fmtTime(ms) { return new Date(ms).toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s/g, ' '); }
+  function fmtWhen(ms) { return ist(ms, { day: 'numeric', month: 'short' }) + ', ' + fmtTime(ms); }
   function dur(ms) {
     if (!(ms > 0)) return '0 min';
     var m = Math.round(ms / 60000);
@@ -179,7 +180,7 @@
     var sch = m && m.schedule;
     if (sch && sch.nextStart && Date.parse(sch.nextEnd || sch.nextStart) > Date.now()) {
       next.append(el('span', 'lb', 'Next scheduled maintenance '),
-        fmtWhen(Date.parse(sch.nextStart)) + (sch.nextEnd ? '–' + fmtTime(Date.parse(sch.nextEnd)) : '') + ' IST' + (sch.summary ? ' · ' + sch.summary : '') + '. Not counted as downtime.');
+        fmtWhen(Date.parse(sch.nextStart)) + (sch.nextEnd ? ' – ' + fmtTime(Date.parse(sch.nextEnd)) : '') + ' IST' + (sch.summary ? ' · ' + sch.summary : '') + '. Not counted as downtime.');
       next.hidden = false;
     } else next.hidden = true;
   }
@@ -362,4 +363,5 @@
   }
   load();
   setInterval(function () { if (!document.hidden) load(); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
 })();

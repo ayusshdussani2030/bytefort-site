@@ -124,7 +124,7 @@ function workView(parts, detail) {
   };
 }
 
-const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/planned.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/status/status.js']);
+const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/planned.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/app.css', '/app.js', '/app.webmanifest', '/icon-192.png', '/icon-512.png', '/status/status.js']);
 const HISTORY_URL = 'https://api.bytefort.xyz/history';
 
 async function getNotes(kv) {

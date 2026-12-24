@@ -132,6 +132,17 @@ if (existsSync(join(ROOT, 'maintenance-worker/wrangler.toml'))) {
   }
 }
 
+// 3b. The home-screen app (app.css, app.js, app.webmanifest): on every shared page, icons
+// present, and no service worker (a page cache would show an old status as the current one).
+if (existsSync(join(ROOT, 'app.webmanifest'))) {
+  for (const i of JSON.parse(read('app.webmanifest')).icons) if (!files.includes(i.src.slice(1))) fail(`app.webmanifest: icon ${i.src} is not in the repo`);
+  for (const f of files.filter((f) => f.endsWith('.html') && read(f).includes('href="/styles.css"'))) {
+    for (const need of ['viewport-fit=cover', 'href="/app.webmanifest"', 'href="/app.css"', 'src="/app.js"']) if (!read(f).includes(need)) fail(`${f}: ${need} is missing (home-screen app)`);
+  }
+  for (const f of files.filter((f) => /\.(js|html)$/.test(f))) if (/serviceWorker\s*\.\s*register/.test(read(f))) fail(`${f}: no service worker (live status must never come from a cache)`);
+  ok('home-screen app');
+}
+
 // 4. Status worker branch (api): wrangler config sanity.
 if (existsSync(join(ROOT, 'worker/wrangler.toml'))) {
   const toml = read('worker/wrangler.toml');
