@@ -50,13 +50,15 @@ a, button, input, summary { touch-action: manipulation; }
   .links a { flex: none; padding: 6px 9px; }
 }
 /* The job tables on /deployments fit without scrolling sideways. */
-@media (max-width: 600px) {
-  .page td.n { white-space: normal; }
+@media (max-width: 1000px) {
+  .page td.n { white-space: normal; font-size: .82rem; }
+  .page td.n > span[class^="s-"] { white-space: nowrap; }
   .page h2 { flex-wrap: wrap; row-gap: 0; }
 }
 @media (max-width: 480px) {
   .card { padding-left: 14px; padding-right: 14px; }
   .page td, .page th { padding: 6px 3px; }
+  .page td { font-size: .82rem; }
 }
 /* Short screens (any iPhone sideways, the Duo closed and sideways): the content first. */
 @media (max-height: 480px) {
