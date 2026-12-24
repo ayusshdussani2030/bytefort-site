@@ -92,7 +92,7 @@ Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes ans
 
 - `GET /api/bf/deploys` — public snapshot from KV `deploy:public` (workflow/job names, states, timings, ETAs, PR numbers; no titles, step names, links or addresses).
 - `GET /api/bf/deploys/detail` — KV `deploy:detail` (adds PR titles, current/failing step, GitHub links); needs `X-BF-Secret` = admin password. The page reuses `/admin`'s `localStorage` key `bf_admin_ok`, so one login covers both.
-- Both routes also return `work`, the "Homelab work" list (running, next, done) from KV `work:live`, written by homelab-config `cloudflare/work_live.py`. Items with `owner: true` are dropped in the worker unless the admin password is sent.
+- Both routes also return `work`, the "Homelab work" list (running, next, done) from KV `work:board` (one item per job, homelab-config `scripts/work.py` and `cloudflare/work_board.py`) and `work:live` (a whole list, `cloudflare/work_live.py`). Items with `owner: true` are dropped in the worker unless the admin password is sent.
 - Both keys are written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it polls GitHub every 20 s while anything runs and writes only on change (+3 min heartbeat). The page flags the feed stale if `active` and older than 6 min.
 - A rebuild of the site only needs to keep the two routes, the two KV keys and the page (or render the same JSON).
 
