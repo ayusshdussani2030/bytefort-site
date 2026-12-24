@@ -1,0 +1,59 @@
+/* One-off planned maintenance: the "Scheduled maintenance" banner under the header of
+   every page. Add a window to WINDOWS (times with +05:30, what a visitor will notice,
+   no server names); it leaves the banner by itself when it ends, and the banner hides
+   after the last one. The weekly window is separate (maintenance:schedule, see CLAUDE.md). */
+(function () {
+  'use strict';
+  var WINDOWS = [
+    { start: '2026-12-24T19:20:00+05:30', end: '2026-12-24T20:05:00+05:30', what: 'Sign-in, and apps that need it, drop out for up to about 10 minutes.' },
+    { start: '2026-12-24T23:15:00+05:30', end: '2026-12-25T00:20:00+05:30', what: 'Sign-in, and apps that need it, drop out twice, a few minutes each time.' },
+    { start: '2026-12-25T00:25:00+05:30', end: '2026-12-25T03:00:00+05:30', what: 'Other work. A service may be away for a few minutes.' }
+  ];
+  // Windows that have not ended, soonest first, each with `now` = running by the clock.
+  function current(list, now) {
+    return list.filter(function (w) { return Date.parse(w.end) > now; })
+      .sort(function (a, b) { return Date.parse(a.start) - Date.parse(b.start); })
+      .map(function (w) { return { start: w.start, end: w.end, what: w.what, now: Date.parse(w.start) <= now }; });
+  }
+  window.BF_PLANNED = { WINDOWS: WINDOWS, current: current };
+  if (typeof document === 'undefined') return;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function ist(t, o) { return new Date(t).toLocaleString('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, o)); }
+  function time(t) { return ist(t, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+  var box = null, shown = '';
+  function paint() {
+    var list = current(WINDOWS, Date.now());
+    var key = list.map(function (w) { return w.start + w.now; }).join();
+    if (key === shown) return;
+    shown = key;
+    if (!box) {
+      box = el('section', 'planned');
+      box.setAttribute('aria-label', 'Scheduled maintenance');
+      var header = document.querySelector('header.bar');
+      if (!header) return;
+      header.insertAdjacentElement('afterend', box);
+    }
+    box.hidden = !list.length;
+    box.textContent = '';
+    if (!list.length) return;
+    var inner = el('div', 'shell'), ul = el('ul');
+    inner.appendChild(el('p', 'planned-t', 'Scheduled maintenance'));
+    list.forEach(function (w) {
+      var li = el('li', w.now ? 'now' : null);
+      li.appendChild(el('span', 'when', ist(w.start, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time(w.start) + '–' + time(w.end) + ' IST'));
+      li.appendChild(el('span', null, (w.now ? 'Now: ' : '') + w.what));
+      ul.appendChild(li);
+    });
+    inner.appendChild(ul);
+    inner.appendChild(el('p', 'planned-n', 'Times are approximate.'));
+    box.appendChild(inner);
+  }
+  paint();
+  setInterval(paint, 30000);
+})();
