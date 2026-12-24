@@ -34,7 +34,7 @@ const C = { ink: '#17150f', paper: '#f3efe6', orange: '#ff5b14', green: '#22c55e
 // twice (Authentik: one server per node, either can sign you in) and gets a caddy in each.
 const HOME = {
   pve: ['Authentik', 'Vaultwarden', 'NetBird', 'Jellyfin', 'Jellyseerr', 'Ripper', 'Home Assistant', 'Frigate'],
-  pve2: ['Authentik', 'Checkmk', 'Wazuh', 'NetBox', 'Speed Test', 'n8n'],
+  pve2: ['Authentik', 'Checkmk', 'Grafana', 'Wazuh', 'NetBox', 'Speed Test', 'n8n'],
   truenas: ['code-server'],
 };
 
