@@ -52,11 +52,9 @@
     });
     inner.appendChild(ul);
     var note = el('p', 'planned-n', 'Times are approximate. ');
-    if (location.pathname.indexOf('/deployments') !== 0) {
-      var a = el('a', null, 'See what is running now');
-      a.href = '/deployments';
-      note.appendChild(a);
-    }
+    var a = el('a', null, 'See what is running now');
+    a.href = '/deployments';
+    note.appendChild(a);
     inner.appendChild(note);
     box.appendChild(inner);
   }
