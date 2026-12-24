@@ -30,6 +30,7 @@ No build step for the site itself. The one exception is the 3D hero: `./build.sh
 | `deployments/index.html` | /deployments, uses the shared shell (see below). |
 | `admin/index.html` | /admin: maintenance controls + "Status notes" editor (incidents shown on /status). |
 | `offline/index.html` | "This service is offline" page (self-contained). The site worker serves it as a 503 on a routed service subdomain when Cloudflare cannot reach home (520-526/530 or a failed fetch); Envoy serves the same page (homelab-config `envoy/error-pages/503.html`, keep the two identical) when only that service's upstream is down. `/offline/?service=<name>` is a preview. |
+| `blocked/index.html` | "The door guard stopped you" page for banned addresses (self-contained). homelab-config `cf-ban-sync.py` redirects a banned browser to `/blocked/?from=<host>`; everything else a banned address asks for stays blocked by Cloudflare. The page, `GET /api/bf/ban` and `POST /api/bf/ban/appeal` are the only paths a banned address reaches, so the page must load nothing else from this site. |
 | `maintenance/index.html`, `404/index.html` | Self-contained (inline CSS/JS, data-URI favicon), each with its own inline theme script and toggle reading `bf_theme`. |
 | `_headers`, `robots.txt`, `sitemap.xml`, `.assetsignore`, `favicon.svg` | As before: CSP etc., crawl rules, asset exclusions, icon. |
 
@@ -95,6 +96,10 @@ Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes ans
 - Both routes also return `work`, the "Homelab work" list (running, next, done) from KV `work:board` (one item per job, homelab-config `scripts/work.py` and `cloudflare/work_board.py`) and `work:live` (a whole list, `cloudflare/work_live.py`). Items with `owner: true` are dropped in the worker unless the admin password is sent.
 - Both keys are written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it polls GitHub every 20 s while anything runs and writes only on change (+3 min heartbeat). The page flags the feed stale if `active` and older than 6 min.
 - A rebuild of the site only needs to keep the two routes, the two KV keys and the page (or render the same JSON).
+
+## Blocked visitors (`/blocked`)
+
+KV `ban:list` in `BYTEFORT_MAINT` (written by the homelab): `{bans: {<address>: {kind, until}}, appeals: {<address>: {state: checking|lifted|kept, why, at}}}`. `GET /api/bf/ban` returns only the caller's own address. `POST /api/bf/ban/appeal` takes one of four fixed reasons (no free text), only from an address in the list, once a day, and writes `ban:appeal:<address>` (24 h). The homelab picks it up within a minute and the self-healer lifts or keeps the ban. Texts for `kind` and `why` are in `blocked/index.html`; the codes come from homelab-config (`cf-ban-sync.py`, `homelab-healer/ban_appeals.py`).
 
 ## Status page routes (site worker)
 

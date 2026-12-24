@@ -219,6 +219,65 @@ function atomFeed(items) {
     '</feed>\n';
 }
 
+// ── Blocked visitors (bytefort.xyz/blocked) ─────────────
+// The homelab sends a visitor here when CrowdSec has banned their address (homelab-config
+// guests/101-rsproxy/crowdsec/cf-ban-sync.py). It writes KV `ban:list` = {bans, appeals}
+// keyed by address and collects `ban:appeal:<address>`; the self-healer answers. A visitor
+// only ever sees, and appeals for, the address they come from. Nothing typed is accepted:
+// the reason is one of a fixed list. One KV write per banned address and day, so a flood of
+// appeals cannot use up the account's daily writes.
+const BAN_REASONS = new Set(['login', 'browsing', 'shared', 'unsure']);
+const appealed = new Map(); // address -> time, for the minute KV still answers "no appeal yet"
+
+// CrowdSec writes IPv6 the short way; so does the URL parser.
+function clientIp(req) {
+  const ip = (req.headers.get('CF-Connecting-IP') || '').trim().toLowerCase();
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return ip;
+  if (!/^[0-9a-f:.]{2,45}$/.test(ip) || !ip.includes(':')) return '';
+  try { return new URL('http://[' + ip + ']/').hostname.slice(1, -1); } catch (e) { return ''; }
+}
+
+async function banView(kv, ip, now = Date.now()) {
+  const list = (await kv.get('ban:list', 'json').catch(() => null)) || {};
+  const ban = Object.hasOwn(list.bans || {}, ip) ? list.bans[ip] : null;
+  const banned = Boolean(ban && Date.parse(ban.until) > now);
+  let appeal = Object.hasOwn(list.appeals || {}, ip) ? list.appeals[ip] : null;
+  if (!appeal && banned && await kv.get('ban:appeal:' + ip)) appeal = { state: 'checking' };
+  return {
+    ip, banned,
+    kind: banned ? ban.kind : null,
+    until: banned ? ban.until : null,
+    appeal: appeal ? { state: appeal.state, why: appeal.why || null } : null,
+  };
+}
+
+async function banRoute(req, env, url) {
+  const kv = env.BYTEFORT_MAINT;
+  const noStore = { 'Cache-Control': 'no-store' };
+  const ip = clientIp(req);
+  if (url.pathname === '/api/bf/ban' && req.method === 'GET') return json(await banView(kv, ip), 200, noStore);
+  if (url.pathname !== '/api/bf/ban/appeal' || req.method !== 'POST') return json({ error: 'not-found' }, 404, noStore);
+  if (req.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403, noStore);
+  const text = await req.text();
+  let reason = '';
+  try { reason = text.length < 200 ? JSON.parse(text).reason : ''; } catch (e) {}
+  if (!BAN_REASONS.has(reason)) return json({ error: 'bad-request' }, 400, noStore);
+  const now = Date.now();
+  if (now - (appealed.get(ip) || 0) < 120000) return json({ error: 'already-appealed' }, 409, noStore);
+  const view = await banView(kv, ip, now);
+  if (!view.banned) return json({ error: 'not-blocked' }, 403, noStore);
+  if (view.appeal) return json({ error: 'already-appealed' }, 409, noStore);
+  if (appealed.size > 1000) appealed.clear();
+  appealed.set(ip, now);
+  try {
+    await kv.put('ban:appeal:' + ip, JSON.stringify({ reason, at: new Date(now).toISOString() }), { expirationTtl: 86400 });
+  } catch (e) {
+    appealed.delete(ip);
+    return json({ error: 'try-later' }, 503, noStore);
+  }
+  return json({ success: true }, 202, noStore);
+}
+
 // ── Request handler ─────────────────────────────────────
 async function handleRequest(req, env) {
   const url = new URL(req.url);
@@ -423,6 +482,19 @@ async function handleRequest(req, env) {
           return modified;
         }
       } catch (e) {}
+    }
+
+    // ── Blocked visitors ────────────────────────────────
+    if (url.pathname === '/api/bf/ban' || url.pathname.startsWith('/api/bf/ban/')) return banRoute(req, env, url);
+    if ((url.pathname === '/blocked' || url.pathname === '/blocked/') && ['GET', 'HEAD'].includes(req.method)) {
+      const page = await fetchAsset(env, req, '/blocked/');
+      if (page.ok) {
+        const headers = new Headers(page.headers);
+        headers.set('Cache-Control', 'no-store');
+        headers.set('X-Robots-Tag', 'noindex');
+        // `from` is set by the redirect that brings a banned address here.
+        return new Response(req.method === 'HEAD' ? null : page.body, { status: url.searchParams.has('from') ? 403 : 200, headers });
+      }
     }
 
     // ── Serve admin panel ───────────────────────────────
