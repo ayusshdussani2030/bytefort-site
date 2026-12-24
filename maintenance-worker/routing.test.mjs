@@ -191,4 +191,11 @@ test('work list: owner items need the admin password, on every public answer', a
   assert.ok(!(await no.text()).includes('Private thing'));
   const det = await (await get('/api/bf/deploys/detail', { 'X-BF-Secret': 'pw' })).json();
   assert.equal(det.work.items.length, 2);
+  // The agents' board joins the list, under the same rule.
+  await e.BYTEFORT_MAINT.put('work:board', JSON.stringify({ updated: '2026-12-24T15:00:00Z', budget: { writes: 3 },
+    items: [{ state: 'running', title: 'Board thing' }, { state: 'next', title: 'Private board thing', owner: true }] }));
+  const both = (await (await get('/api/bf/deploys')).json()).work;
+  assert.deepEqual(both.items.map((i) => i.title), ['Board thing', 'Public thing']);
+  assert.equal(both.updated, '2026-12-24T15:00:00Z');
+  assert.equal(both.signin.text, 'ok');
 });
