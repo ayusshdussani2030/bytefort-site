@@ -149,7 +149,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
             <div class="field">
               <label for="targetSelect">Target</label>
               <select id="targetSelect">
-                <option value="all">The whole site</option>
+                <option value="all">Every service</option>
                 <option value="partial">Some services</option>
               </select>
             </div>
@@ -157,6 +157,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
           <div class="field" id="partialCard" style="display:none">
             <span class="flabel">Affected services</span>
             <div class="svc-list" id="svcList"></div>
+            <span class="hint">Visitors at home and outside see the maintenance page within about a minute.</span>
           </div>
           <div class="actions">
             <button type="button" class="btn" id="saveBtn">Save</button>
@@ -216,6 +217,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   let currentState = null;
   let refreshInterval = null;
   let countdownInterval = null;
+  const catalog = (window.BF_CATALOG && window.BF_CATALOG.SERVICES) || [];
 
   const $ = (sel) => document.querySelector(sel);
 
@@ -333,40 +335,20 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     $('#durationInput').value = data.estimatedRestore
       ? Math.max(0.5, Math.round((new Date(data.estimatedRestore).getTime() - Date.now()) / 3600000 * 10) / 10)
       : 2;
-    $('#targetSelect').value = data.targetServices || 'all';
+    // "Everything" is never the default: flipping the switch would close every service at once.
+    const target = data.enabled ? data.targetServices || 'all' : 'partial';
+    $('#targetSelect').value = target;
 
     renderSvcCheckboxes(data);
 
     const partialCard = $('#partialCard');
-    partialCard.style.display = data.targetServices === 'partial' ? 'block' : 'none';
+    partialCard.style.display = target === 'partial' ? 'block' : 'none';
   }
 
   function renderSvcCheckboxes(data) {
-    const services = [
-      { name: 'Authentik', url: 'auth.bytefort.xyz', key: 'auth' },
-      { name: 'Vaultwarden', url: 'vault.bytefort.xyz', key: 'vault' },
-      { name: 'NetBird', url: 'netbird.bytefort.xyz', key: 'netbird' },
-      { name: 'Jellyfin', url: 'jellyfin.bytefort.xyz', key: 'jellyfin' },
-      { name: 'Jellyseerr', url: 'seerr.bytefort.xyz', key: 'seerr' },
-      { name: 'Ripper', url: 'ripper.bytefort.xyz', key: 'ripper' },
-      { name: 'Sonarr', url: 'sonarr.bytefort.xyz', key: 'sonarr' },
-      { name: 'Radarr', url: 'radarr.bytefort.xyz', key: 'radarr' },
-      { name: 'Prowlarr', url: 'prowlarr.bytefort.xyz', key: 'prowlarr' },
-      { name: 'Bazarr', url: 'bazarr.bytefort.xyz', key: 'bazarr' },
-      { name: 'qBittorrent', url: 'qbit.bytefort.xyz', key: 'qbit' },
-      { name: 'Home Assistant', url: 'homeassistant.bytefort.xyz', key: 'homeassistant' },
-      { name: 'Frigate', url: 'frigate.bytefort.xyz', key: 'frigate' },
-      { name: 'Checkmk', url: 'monitoring.bytefort.xyz', key: 'monitoring' },
-      { name: 'Grafana', url: 'grafana.bytefort.xyz', key: 'grafana' },
-      { name: 'Wazuh', url: 'wazuh.bytefort.xyz', key: 'wazuh' },
-      { name: 'NetBox', url: 'netbox.bytefort.xyz', key: 'netbox' },
-      { name: 'Fleet', url: 'fleet.bytefort.xyz', key: 'fleet' },
-      { name: 'Speed Test', url: 'speedtest.bytefort.xyz', key: 'speedtest' },
-      { name: 'Pi-hole', url: 'pihole.bytefort.xyz', key: 'pihole' },
-      { name: 'UniFi', url: 'unifi.bytefort.xyz', key: 'unifi' },
-      { name: 'n8n', url: 'n8n.bytefort.xyz', key: 'n8n' },
-      { name: 'code-server', url: 'code.bytefort.xyz', key: 'code' },
-    ];
+    // Every service with its own address on bytefort.xyz ("Get music" shares Navidrome's).
+    const services = catalog.filter((s) => s.link !== false && !s.host)
+      .map((s) => ({ name: s.name, url: s.key + '.bytefort.xyz', key: s.key }));
 
     const checked = new Set(data.affectedServices || []);
 
@@ -425,6 +407,17 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     } else {
       body.targetServices = 'all';
       body.affectedServices = [];
+    }
+    if (body.enabled && body.targetServices === 'partial' && !body.affectedServices.length) {
+      $('#maintToggle').checked = Boolean(currentState && currentState.enabled);
+      toast('Tick at least one service first', false);
+      return;
+    }
+    const everything = body.enabled && body.targetServices === 'all';
+    if (everything && !(currentState && currentState.enabled && currentState.targetServices === 'all')
+        && !confirm('Close every service, sign-in and Home Assistant included, at home and outside?')) {
+      $('#maintToggle').checked = Boolean(currentState && currentState.enabled);
+      return;
     }
 
     $('#saveBtn').disabled = true;
@@ -520,7 +513,6 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
 
   // ── Incident notes (shown on bytefort.xyz/status and in its feeds) ──
   let notes = [];
-  const catalog = (window.BF_CATALOG && window.BF_CATALOG.SERVICES) || [];
   (function buildNoteServices() {
     const box = $('#noteServices');
     catalog.forEach((s) => {
