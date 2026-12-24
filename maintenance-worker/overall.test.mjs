@@ -55,3 +55,12 @@ test('the parts: finished first, then the biggest jobs, the rest as one, shares 
   assert.equal(parts[1].share, 23);
   assert.equal(Math.round(parts[1].done / parts[1].len * 100), 11);
 });
+
+test('jobs side by side end with the last one, and a single long one is named', () => {
+  const long = run(-10, 800, { title: 'long scan', note: 'part 3' });
+  const o = overall([run(-10, 100, { title: 'a' }), run(-10, 120, { title: 'b' }), long], [], NOW);
+  assert.equal((o.end - NOW) / 60000, 800);
+  assert.deepEqual([o.long.name, (o.long.rest - NOW) / 60000], ['long scan', 120]);
+  assert.equal(o.parts[0].note, 'part 3');
+  assert.equal(overall([run(-10, 100), run(-10, 120)], [], NOW).long, null);
+});
