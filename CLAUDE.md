@@ -89,7 +89,7 @@ Partial maintenance lets specific services through via `state.targetServices ===
 
 ## Deployments page (`/deployments`)
 
-**Owner rule (2026-12-24): one big bar at the top with one percentage and one end time, nothing else.** Everything else sits behind the closed "Details" line; put new information there, not beside the bar. `overall()` in the page works the bar out from the homelab jobs and running deploys (tests: `maintenance-worker/overall.test.mjs`). The maintenance banner is left off this page on purpose.
+**Owner rule (2026-12-24): one big bar at the top with one percentage and one end time, split by job like the iCloud storage bar, and a short legend (share of all work, how far, time left; at most five jobs, then "Other").** Everything else sits behind the closed "Details" line; put new information there, not beside the bar. `overall()` in the page works the bar out from the homelab jobs and running deploys (tests: `maintenance-worker/overall.test.mjs`). The maintenance banner is left off this page on purpose.
 
 Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes answered before the maintenance gate, so it works during maintenance.
 

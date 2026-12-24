@@ -29,8 +29,20 @@
 .all-pct{font-weight:800;font-size:clamp(4rem,15vw,8rem);line-height:.85;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .all-eta b{display:block;font-weight:800;font-size:clamp(1.35rem,4.4vw,2.2rem);letter-spacing:-.03em;line-height:1.15}
 .all-eta span{font:500 .92rem var(--mono);color:var(--muted)}
-.belt.all-bar{height:clamp(64px,9vw,88px);border-radius:12px;margin:22px 0 0}
-.all-bar.idle>i{background:var(--t-go);animation:none}
+.all{--c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c-done:var(--ink-soft);--c-other:#8d8778}
+:root[data-theme="dark"] .all{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .all{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b}}
+.all-bar{display:flex;gap:2px;height:clamp(56px,8vw,80px);border:var(--edge);border-radius:12px;overflow:hidden;margin:22px 0 0;background:var(--paper-hi)}
+.all-bar>i{min-width:4px;background:color-mix(in srgb,var(--c) 26%,var(--paper-hi))}
+.all-bar>i>i{display:block;height:100%;background:var(--c)}
+.all-cap{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:20px 0 2px}
+.all-parts{list-style:none;margin:0;padding:0}
+.all-parts li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:0 12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--rule)}
+.all-parts li:last-child{border-bottom:0;padding-bottom:0}
+.all-parts i{width:14px;height:14px;border-radius:4px;background:var(--c);align-self:center}
+.all-parts b{font-weight:700;line-height:1.25}
+.all-parts strong{font-weight:800;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.all-parts span{grid-column:2/-1;font:.8rem var(--mono);color:var(--muted)}
 .more{margin-top:22px}
 .more>summary{display:inline-block;list-style:none;font:600 .92rem/1 var(--mono);color:var(--ink);padding:15px 0;margin:0}
 .more>summary::-webkit-details-marker{display:none}
@@ -89,6 +101,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
 .work-row{display:grid;grid-template-columns:13em minmax(0,1fr);gap:2px 14px;padding:9px 0;border-bottom:1px dashed var(--rule)}.work-row:last-child{border-bottom:0}
 .work-row b,.work-sign b{display:block}
 .work-list{margin-top:14px}.work-note{margin:4px 0}
+@media (max-width:480px){.all-parts li{padding:7px 0}.all-parts b{font-size:.95rem}.all-parts strong{font-size:1.05rem}}
 @media (max-width:480px){.work-row{grid-template-columns:1fr}}
 @media (max-width:820px){.grid2{grid-template-columns:1fr}.hide-sm{display:none}}
 @media (max-width:480px){.mini{width:44px}td.n{white-space:normal}.owner input{width:100%}.page td,.page th{padding:6px 4px}}
@@ -124,7 +137,9 @@ td.n{font-family:var(--mono);white-space:nowrap}
   <h1 class="only-read">Deployments</h1>
   <section class="card all" aria-label="All work together">
     <div class="all-head"><b class="all-pct" id="allPct">…</b><div class="all-eta"><b id="allEta">Loading</b><span id="allLeft"></span></div></div>
-    <div class="belt all-bar" id="allBar" role="progressbar" aria-label="All work together" aria-valuemin="0" aria-valuemax="100"><i id="allFill"></i></div>
+    <div class="all-bar" id="allBar" role="progressbar" aria-label="All work together" aria-valuemin="0" aria-valuemax="100"></div>
+    <p class="all-cap" id="allCap" hidden>Share of all the work · solid is done, light is left</p>
+    <ul class="all-parts" id="allParts"></ul>
   </section>
 
   <details class="more">
@@ -326,8 +341,8 @@ td.n{font-family:var(--mono);white-space:nowrap}
   }
 
   // overall:start (tested by maintenance-worker/overall.test.mjs)
-  // Everything as one job: {state: 'idle' | 'busy', pct, end}, times in ms, end null when
-  // unknown. Each job weighs what it is estimated to take. Counted are the running jobs and
+  // Everything as one job: {state: 'idle' | 'busy', pct, end, parts}, times in ms, end null
+  // when unknown. parts: {name, len, done, end | at}, len and done in ms of estimated time. Each job weighs what it is estimated to take. Counted are the running jobs and
   // deploys, the finished jobs of the same stretch of work, and the planned ones that follow
   // on it. Half an hour without work starts a new stretch.
   function overall(items, runs, nowMs) {
@@ -335,33 +350,50 @@ td.n{font-family:var(--mono);white-space:nowrap}
     var ms = function (s) { var v = s ? Date.parse(s) : NaN; return isNaN(v) ? null : v; };
     var live = [], unknown = false;
     items.filter(function (i) { return i.state === 'running'; }).concat(runs.filter(function (r) { return r.status !== 'completed'; }).map(function (r) {
-      return { started: r.startedAt, eta: r.eta, typicalSec: r.typicalSec, seen: r.updatedAt };
+      return { title: 'Installing finished changes', started: r.startedAt, eta: r.eta, typicalSec: r.typicalSec, seen: r.updatedAt };
     })).forEach(function (i) {
       var a = ms(i.started), b = ms(i.eta) || (a && i.typicalSec ? a + i.typicalSec * 1000 : null);
       // Over its time by an hour and silent for an hour: it stopped without saying so.
       if (b && nowMs - b > HOUR && nowMs - (ms(i.seen) || b) > HOUR) return;
-      if (a && b && b > a) live.push({ a: a, b: b }); else unknown = true;
+      if (a && b && b > a) live.push({ a: a, b: b, name: i.title }); else unknown = true;
     });
-    if (!live.length) return { state: unknown ? 'busy' : 'idle', pct: null, end: null };
+    if (!live.length) return { state: unknown ? 'busy' : 'idle', pct: null, end: null, parts: [] };
     var from = Math.min.apply(null, live.map(function (x) { return x.a; }));
     var end = Math.max.apply(null, live.map(function (x) { return x.b; }).concat(nowMs));
-    var done = 0, total = 0;
+    var parts = [], old = { name: '', len: 0, done: 0, count: 0 };
     live.forEach(function (x) {
       var all = Math.max(x.b, nowMs) - x.a;
-      done += Math.min(nowMs - x.a, all * 0.97); total += all;
+      parts.push({ name: x.name, len: all, done: Math.min(nowMs - x.a, all * 0.97), end: x.b });
     });
     items.filter(function (i) { return i.state === 'done' && ms(i.started) && ms(i.ended); })
       .sort(function (x, y) { return ms(y.ended) - ms(x.ended); }).forEach(function (i) {
         if (ms(i.ended) < from - GAP) return;
-        from = Math.min(from, ms(i.started)); done += ms(i.ended) - ms(i.started); total += ms(i.ended) - ms(i.started);
+        from = Math.min(from, ms(i.started)); old.len += ms(i.ended) - ms(i.started); old.count++;
       });
     items.filter(function (i) { return i.state === 'next' && i.typicalSec; }).map(function (i) {
-      return { at: startOf(i.time, nowMs), len: i.typicalSec * 1000 };
+      return { name: i.title, at: startOf(i.time, nowMs), len: i.typicalSec * 1000 };
     }).filter(function (x) { return x.at; }).sort(function (x, y) { return x.at - y.at; }).forEach(function (x) {
       if (x.at > end + GAP) return;
-      end = Math.max(end, x.at + x.len); total += x.len;
+      end = Math.max(end, x.at + x.len); parts.push({ name: x.name, len: x.len, done: 0, at: x.at });
     });
-    return { state: 'busy', pct: Math.max(1, Math.min(99, Math.floor(done / total * 100))), end: end > nowMs ? end : null };
+    if (old.len) { old.done = old.len; old.name = 'Finished (' + old.count + (old.count === 1 ? ' job)' : ' jobs)'); parts.push(old); }
+    var add = function (k) { return parts.reduce(function (n, x) { return n + x[k]; }, 0); };
+    return { state: 'busy', pct: Math.max(1, Math.min(99, Math.floor(add('done') / add('len') * 100))), end: end > nowMs ? end : null, parts: group(parts) };
+  }
+  // The biggest five jobs, the rest as one, the finished ones first; each with its share of
+  // everything in whole percent, adding up to 100.
+  function group(parts) {
+    var done = parts.filter(function (x) { return x.count; });
+    var jobs = parts.filter(function (x) { return !x.count; }).sort(function (x, y) { return y.len - x.len; });
+    if (jobs.length > 6) {
+      var rest = jobs.splice(5), other = { name: 'Other (' + rest.length + ' smaller jobs)', other: true, len: 0, done: 0, end: 0 };
+      rest.forEach(function (x) { other.len += x.len; other.done += x.done; other.end = Math.max(other.end, x.end || x.at + x.len); });
+      jobs.push(other);
+    }
+    var out = done.concat(jobs), total = out.reduce(function (n, x) { return n + x.len; }, 0), left = 100;
+    out.forEach(function (x) { x.exact = x.len / total * 100; x.share = Math.floor(x.exact); left -= x.share; });
+    out.slice().sort(function (x, y) { return (y.exact - y.share) - (x.exact - x.share); }).slice(0, left).forEach(function (x) { x.share++; });
+    return out;
   }
   // "~8:15 PM" (India time) as the nearest such moment; one just past means it is about to start.
   function startOf(text, nowMs) {
@@ -383,6 +415,47 @@ td.n{font-family:var(--mono);white-space:nowrap}
 
   function set(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
 
+  // One colour per job for as long as the page is open, so a job that ends repaints no other.
+  var slots = {}, drawn = '';
+  function colour(x, names) {
+    if (x.idle) return 'var(--go-led)';
+    if (x.count) return 'var(--c-done)';
+    if (x.other) return 'var(--c-other)';
+    if (!slots[x.name]) {
+      Object.keys(slots).forEach(function (n) { if (names.indexOf(n) < 0) delete slots[n]; });
+      var used = Object.keys(slots).map(function (n) { return slots[n]; });
+      slots[x.name] = [1, 2, 3, 4, 5].filter(function (n) { return used.indexOf(n) < 0; })[0] || 'other';
+    }
+    return 'var(--c' + (slots[x.name] === 'other' ? '-other' : slots[x.name]) + ')';
+  }
+  // The bar's parts and what each one is. Touched only when something visible changed.
+  function drawParts(parts) {
+    var names = parts.map(function (x) { return x.name; });
+    var rows = parts.map(function (x) {
+      var pct = Math.floor(x.done / x.len * 100);
+      var text = x.count ? 'done' : x.at ? 'starts around ' + clock(x.at) :
+        pct + '% done, ' + (x.end > now() ? leftText(x.end - now()) : 'taking longer than planned');
+      return { name: x.name, share: x.share, wide: x.exact.toFixed(1), pct: pct, text: text, c: colour(x, names), idle: x.idle };
+    });
+    var key = JSON.stringify(rows);
+    if (key === drawn) return;
+    drawn = key;
+    var bar = $('allBar'), ul = $('allParts');
+    bar.textContent = ''; ul.textContent = '';
+    rows.forEach(function (r) {
+      var seg = el('i'), fill = el('i');
+      seg.style.setProperty('--c', r.c); seg.style.flex = r.wide + ' 1 0'; fill.style.width = r.pct + '%';
+      seg.appendChild(fill); bar.appendChild(seg);
+      if (r.idle) return;
+      seg.title = r.name + ': ' + r.share + '% of all work, ' + r.text;
+      var li = el('li'), dot = el('i');
+      dot.style.setProperty('--c', r.c);
+      li.appendChild(dot); li.appendChild(el('b', null, r.name)); li.appendChild(el('strong', null, (r.share || '<1') + '%')); li.appendChild(el('span', null, r.text));
+      ul.appendChild(li);
+    });
+    $('allCap').hidden = !ul.children.length;
+  }
+
   // The one bar at the top.
   function renderAll() {
     var items = (work && work.items) || [], runs = (snap && snap.runs) || [];
@@ -390,14 +463,13 @@ td.n{font-family:var(--mono);white-space:nowrap}
     if (idle) {
       var ends = items.map(function (i) { return t(i.ended); }).concat(runs.map(function (r) { return t(r.updatedAt); })).filter(Boolean);
       left = ends.length ? 'last job finished ' + clock(Math.max.apply(null, ends)) : '';
-    } else if (o.end) left = leftText(o.end - now());
+    } else if (o.pct !== null) left = (100 - o.pct) + '% left' + (o.end ? ', ' + leftText(o.end - now()).replace(' left', '') : '');
     if (Date.now() - lastOk > 60000) left = 'no connection, last update ' + clock(lastOk + clockSkew);
     var day = o.end && o.end - now() > 12 * 3600000 ? new Date(o.end).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }) + ' ' : '';
     set('allPct', idle ? '100%' : o.pct === null ? '…' : o.pct + '%');
     set('allEta', idle ? 'All done' : o.end ? 'Done around ' + day + clock(o.end) : o.pct === null ? 'Working, no end time yet' : 'Taking longer than planned');
     set('allLeft', left);
-    $('allBar').className = 'belt all-bar' + (idle ? ' idle' : '');
-    $('allFill').style.width = (idle ? 100 : o.pct || 3) + '%';
+    drawParts(idle ? [{ share: 100, exact: 100, len: 1, done: 1, idle: true }] : o.parts);
     if (o.pct === null && !idle) $('allBar').removeAttribute('aria-valuenow'); else $('allBar').setAttribute('aria-valuenow', idle ? 100 : o.pct);
     var bad = items.filter(function (i) { return i.state === 'failed'; }).length;
     set('moreNote', bad ? ' · ' + bad + ' failed' : '');
