@@ -111,7 +111,7 @@ function subdomainOf(hostname) {
 const NOTES_KEY = 'incidents:notes';
 const MAX_NOTES = 500;
 const NOTE_STATUS = ['investigating', 'identified', 'monitoring', 'resolved', 'scheduled', 'note'];
-const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/status/status.js']);
+const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/planned.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/status/status.js']);
 const HISTORY_URL = 'https://api.bytefort.xyz/history';
 
 async function getNotes(kv) {
