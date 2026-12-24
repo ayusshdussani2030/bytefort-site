@@ -46,3 +46,12 @@ test('over its time: never 100%, no end time; silent for an hour after that: lef
   assert.deepEqual(bar([run(-300, -90, { seen: at(-90) })]), ['idle', null, null]);
   assert.deepEqual(bar([{ state: 'running' }]), ['busy', null, null]);
 });
+
+test('the parts: finished first, then the biggest jobs, the rest as one, shares add up to 100', () => {
+  const jobs = [90, 80, 70, 60, 50, 20, 10].map((m, n) => run(-10, m - 10, { title: 'job ' + n }));
+  const { parts } = overall([...jobs, { state: 'done', title: 'old', started: at(-40), ended: at(-20) }], [], NOW);
+  assert.deepEqual(parts.map((x) => x.name), ['Finished (1 job)', 'job 0', 'job 1', 'job 2', 'job 3', 'job 4', 'Other (2 smaller jobs)']);
+  assert.equal(parts.reduce((n, x) => n + x.share, 0), 100);
+  assert.equal(parts[1].share, 23);
+  assert.equal(Math.round(parts[1].done / parts[1].len * 100), 11);
+});
