@@ -33,8 +33,16 @@
 :root[data-theme="dark"] .all{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .all{--c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b}}
 .all-bar{display:flex;gap:2px;height:clamp(56px,8vw,80px);border:var(--edge);border-radius:12px;overflow:hidden;margin:22px 0 0;background:var(--paper-hi)}
-.all-bar>i{min-width:4px;background:color-mix(in srgb,var(--c) 26%,var(--paper-hi))}
-.all-bar>i>i{display:block;height:100%;background:var(--c)}
+.all-bar>button{all:unset;box-sizing:border-box;min-width:4px;cursor:pointer;background:color-mix(in srgb,var(--c) 26%,var(--paper-hi));transition:opacity .15s}
+.all-bar>button>i{display:block;height:100%;background:var(--c)}
+.all-bar>button:focus-visible{outline:3px solid var(--ink);outline-offset:-4px}
+.all-bar.picked>button:not(.on){opacity:.35}
+.all-long{font-weight:700;margin:14px 0 0}
+.all-wrap{position:relative}
+.all-tip{position:absolute;z-index:5;top:calc(100% + 10px);left:0;box-sizing:border-box;width:min(340px,100%);padding:12px 14px;background:var(--paper-hi);border:var(--edge);border-radius:10px;box-shadow:var(--pop)}
+.all-tip b{display:block;font-weight:800;line-height:1.25}
+.all-tip p{margin:4px 0 0;line-height:1.35}
+.all-tip small{display:block;font:.8rem/1.45 var(--mono);color:var(--muted);margin-top:4px}
 .all-cap{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:20px 0 2px}
 .all-parts{list-style:none;margin:0;padding:0}
 .all-parts li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:0 12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--rule)}
@@ -137,7 +145,11 @@ td.n{font-family:var(--mono);white-space:nowrap}
   <h1 class="only-read">Deployments</h1>
   <section class="card all" aria-label="All work together">
     <div class="all-head"><b class="all-pct" id="allPct">…</b><div class="all-eta"><b id="allEta">Loading</b><span id="allLeft"></span></div></div>
-    <div class="all-bar" id="allBar" role="progressbar" aria-label="All work together" aria-valuemin="0" aria-valuemax="100"></div>
+    <p class="all-long" id="allLong" hidden></p>
+    <div class="all-wrap">
+    <div class="all-bar" id="allBar" role="group" aria-label="All work together"></div>
+    <div class="all-tip" id="allTip" role="status" hidden></div>
+    </div>
     <p class="all-cap" id="allCap" hidden>Share of all the work · solid is done, light is left</p>
     <ul class="all-parts" id="allParts"></ul>
   </section>
@@ -355,30 +367,37 @@ td.n{font-family:var(--mono);white-space:nowrap}
       var a = ms(i.started), b = ms(i.eta) || (a && i.typicalSec ? a + i.typicalSec * 1000 : null);
       // Over its time by an hour and silent for an hour: it stopped without saying so.
       if (b && nowMs - b > HOUR && nowMs - (ms(i.seen) || b) > HOUR) return;
-      if (a && b && b > a) live.push({ a: a, b: b, name: i.title }); else unknown = true;
+      if (a && b && b > a) live.push({ a: a, b: b, name: i.title, note: i.note }); else unknown = true;
     });
     if (!live.length) return { state: unknown ? 'busy' : 'idle', pct: null, end: null, parts: [] };
     var from = Math.min.apply(null, live.map(function (x) { return x.a; }));
     var end = Math.max.apply(null, live.map(function (x) { return x.b; }).concat(nowMs));
-    var parts = [], old = { name: '', len: 0, done: 0, count: 0 };
+    var parts = [], old = { name: '', len: 0, done: 0, count: 0, jobs: [] };
     live.forEach(function (x) {
       var all = Math.max(x.b, nowMs) - x.a;
-      parts.push({ name: x.name, len: all, done: Math.min(nowMs - x.a, all * 0.97), end: x.b });
+      parts.push({ name: x.name, len: all, done: Math.min(nowMs - x.a, all * 0.97), end: x.b, note: x.note });
     });
     items.filter(function (i) { return i.state === 'done' && ms(i.started) && ms(i.ended); })
       .sort(function (x, y) { return ms(y.ended) - ms(x.ended); }).forEach(function (i) {
         if (ms(i.ended) < from - GAP) return;
-        from = Math.min(from, ms(i.started)); old.len += ms(i.ended) - ms(i.started); old.count++;
+        from = Math.min(from, ms(i.started)); old.len += ms(i.ended) - ms(i.started); old.count++; old.jobs.push(i.title);
       });
     items.filter(function (i) { return i.state === 'next' && i.typicalSec; }).map(function (i) {
-      return { name: i.title, at: startOf(i.time, nowMs), len: i.typicalSec * 1000 };
+      return { name: i.title, note: i.note, at: startOf(i.time, nowMs), len: i.typicalSec * 1000 };
     }).filter(function (x) { return x.at; }).sort(function (x, y) { return x.at - y.at; }).forEach(function (x) {
       if (x.at > end + GAP) return;
-      end = Math.max(end, x.at + x.len); parts.push({ name: x.name, len: x.len, done: 0, at: x.at });
+      end = Math.max(end, x.at + x.len); parts.push({ name: x.name, len: x.len, done: 0, at: x.at, note: x.note });
     });
     if (old.len) { old.done = old.len; old.name = 'Finished (' + old.count + (old.count === 1 ? ' job)' : ' jobs)'); parts.push(old); }
     var add = function (k) { return parts.reduce(function (n, x) { return n + x[k]; }, 0); };
-    return { state: 'busy', pct: Math.max(1, Math.min(99, Math.floor(add('done') / add('len') * 100))), end: end > nowMs ? end : null, parts: group(parts) };
+    return { state: 'busy', pct: Math.max(1, Math.min(99, Math.floor(add('done') / add('len') * 100))), end: end > nowMs ? end : null, long: longest(parts, nowMs), parts: group(parts) };
+  }
+  // The one job that keeps the end time more than an hour later than all the others:
+  // {name, rest: when everything else is done}, or null.
+  function longest(parts, nowMs) {
+    var open = parts.filter(function (x) { return !x.count; }).map(function (x) { return { name: x.name, end: x.end || x.at + x.len }; })
+      .sort(function (x, y) { return y.end - x.end; });
+    return open.length > 1 && open[1].end > nowMs && open[0].end - open[1].end > 3600000 ? { name: open[0].name, rest: open[1].end } : null;
   }
   // The biggest five jobs, the rest as one, the finished ones first; each with its share of
   // everything in whole percent, adding up to 100.
@@ -386,7 +405,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
     var done = parts.filter(function (x) { return x.count; });
     var jobs = parts.filter(function (x) { return !x.count; }).sort(function (x, y) { return y.len - x.len; });
     if (jobs.length > 6) {
-      var rest = jobs.splice(5), other = { name: 'Other (' + rest.length + ' smaller jobs)', other: true, len: 0, done: 0, end: 0 };
+      var rest = jobs.splice(5), other = { name: 'Other (' + rest.length + ' smaller jobs)', other: true, len: 0, done: 0, end: 0, jobs: rest.map(function (x) { return x.name; }) };
       rest.forEach(function (x) { other.len += x.len; other.done += x.done; other.end = Math.max(other.end, x.end || x.at + x.len); });
       jobs.push(other);
     }
@@ -413,6 +432,9 @@ td.n{font-family:var(--mono);white-space:nowrap}
     return 'about ' + Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') + ' left';
   }
 
+  // The weekday, for a time that the clock alone would leave open.
+  function dayOf(ms) { return ms - now() > 12 * 3600000 ? new Date(ms).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }) + ' ' : ''; }
+
   function set(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
 
   // One colour per job for as long as the page is open, so a job that ends repaints no other.
@@ -435,26 +457,57 @@ td.n{font-family:var(--mono);white-space:nowrap}
       var pct = Math.floor(x.done / x.len * 100);
       var text = x.count ? 'done' : x.at ? 'starts around ' + clock(x.at) :
         pct + '% done, ' + (x.end > now() ? leftText(x.end - now()) : 'taking longer than planned');
-      return { name: x.name, share: x.share, wide: x.exact.toFixed(1), pct: pct, text: text, c: colour(x, names), idle: x.idle };
+      return { name: x.name, share: x.share, wide: x.exact.toFixed(1), pct: pct, text: text, c: colour(x, names), idle: x.idle,
+        note: x.note || '', jobs: x.jobs || [], by: x.end && x.end > now() && !x.at ? 'done around ' + dayOf(x.end) + clock(x.end) : '' };
     });
     var key = JSON.stringify(rows);
     if (key === drawn) return;
     drawn = key;
-    var bar = $('allBar'), ul = $('allParts');
-    bar.textContent = ''; ul.textContent = '';
-    rows.forEach(function (r) {
-      var seg = el('i'), fill = el('i');
-      seg.style.setProperty('--c', r.c); seg.style.flex = r.wide + ' 1 0'; fill.style.width = r.pct + '%';
-      seg.appendChild(fill); bar.appendChild(seg);
-      if (r.idle) return;
-      seg.title = r.name + ': ' + r.share + '% of all work, ' + r.text;
-      var li = el('li'), dot = el('i');
-      dot.style.setProperty('--c', r.c);
-      li.appendChild(dot); li.appendChild(el('b', null, r.name)); li.appendChild(el('strong', null, (r.share || '<1') + '%')); li.appendChild(el('span', null, r.text));
-      ul.appendChild(li);
+    var bar = $('allBar'), ul = $('allParts'), order = rows.map(function (r) { return r.name; }).join('\n');
+    if (order !== built) {          // other jobs than before: start over
+      built = order; bar.textContent = ''; ul.textContent = '';
+      rows.forEach(function (r) {
+        var seg = el('button'); seg.type = 'button'; seg.appendChild(el('i')); bar.appendChild(seg);
+        if (r.idle) { seg.disabled = true; return; }
+        seg.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'touch') pick(r.name); });
+        seg.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') pick(''); });
+        seg.addEventListener('focus', function () { if (seg.matches(':focus-visible')) pick(r.name); });
+        seg.addEventListener('blur', function () { if (picked === r.name) pick(''); });
+        seg.addEventListener('pointerup', function (e) { if (e.pointerType === 'touch') pick(picked === r.name ? '' : r.name); });
+        var li = el('li'); li.appendChild(el('i')); li.appendChild(el('b', null, r.name)); li.appendChild(el('strong')); li.appendChild(el('span'));
+        ul.appendChild(li);
+      });
+    }
+    rows.forEach(function (r, n) {
+      var seg = bar.children[n], li = ul.children[n];
+      seg.style.setProperty('--c', r.c); seg.style.flex = r.wide + ' 1 0'; seg.firstChild.style.width = r.pct + '%';
+      if (!li) return;
+      seg.setAttribute('aria-label', r.name + ': ' + r.share + '% of all work, ' + r.text);
+      li.children[0].style.setProperty('--c', r.c); li.children[2].textContent = (r.share || '<1') + '%'; li.children[3].textContent = r.text;
     });
-    $('allCap').hidden = !ul.children.length;
+    shown = rows; $('allCap').hidden = !ul.children.length;
+    pick(picked);
   }
+  // Pointing at a part, or tapping it, shows that job; '' closes it again.
+  var built = '', shown = [], picked = '';
+  function pick(name) {
+    var tip = $('allTip'), bar = $('allBar'), n = shown.map(function (r) { return r.name; }).indexOf(name), r = shown[n];
+    picked = r ? name : '';
+    bar.classList.toggle('picked', !!r); tip.hidden = !r;
+    Array.prototype.forEach.call(bar.children, function (seg, k) { seg.classList.toggle('on', k === n); });
+    if (!r) return;
+    tip.textContent = '';
+    tip.appendChild(el('b', null, r.name));
+    if (r.note) tip.appendChild(el('p', null, r.note));
+    if (r.jobs.length) tip.appendChild(el('p', null, r.jobs.slice(0, 5).join(' · ') + (r.jobs.length > 5 ? ' · and ' + (r.jobs.length - 5) + ' more' : '')));
+    tip.appendChild(el('small', null, r.share + '% of all the work'));
+    tip.appendChild(el('small', null, r.text));
+    if (r.by) tip.appendChild(el('small', null, r.by));
+    var seg = bar.children[n], mid = seg.offsetLeft + seg.offsetWidth / 2;
+    tip.style.left = Math.max(0, Math.min(bar.offsetWidth - tip.offsetWidth, mid - tip.offsetWidth / 2)) + 'px';
+  }
+  document.addEventListener('pointerdown', function (e) { if (picked && !$('allBar').contains(e.target)) pick(''); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') pick(''); });
 
   // The one bar at the top.
   function renderAll() {
@@ -463,14 +516,16 @@ td.n{font-family:var(--mono);white-space:nowrap}
     if (idle) {
       var ends = items.map(function (i) { return t(i.ended); }).concat(runs.map(function (r) { return t(r.updatedAt); })).filter(Boolean);
       left = ends.length ? 'last job finished ' + clock(Math.max.apply(null, ends)) : '';
-    } else if (o.pct !== null) left = (100 - o.pct) + '% left' + (o.end ? ', ' + leftText(o.end - now()).replace(' left', '') : '');
+    } else if (o.pct !== null) left = (100 - o.pct) + '% of the work left';
     if (Date.now() - lastOk > 60000) left = 'no connection, last update ' + clock(lastOk + clockSkew);
-    var day = o.end && o.end - now() > 12 * 3600000 ? new Date(o.end).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }) + ' ' : '';
     set('allPct', idle ? '100%' : o.pct === null ? '…' : o.pct + '%');
-    set('allEta', idle ? 'All done' : o.end ? 'Done around ' + day + clock(o.end) : o.pct === null ? 'Working, no end time yet' : 'Taking longer than planned');
+    var long = !idle && o.end && o.long;
+    set('allEta', idle ? 'All done' : long ? 'Nearly all done around ' + dayOf(o.long.rest) + clock(o.long.rest) : o.end ? 'Done around ' + dayOf(o.end) + clock(o.end) : o.pct === null ? 'Working, no end time yet' : 'Taking longer than planned');
     set('allLeft', left);
     drawParts(idle ? [{ share: 100, exact: 100, len: 1, done: 1, idle: true }] : o.parts);
-    if (o.pct === null && !idle) $('allBar').removeAttribute('aria-valuenow'); else $('allBar').setAttribute('aria-valuenow', idle ? 100 : o.pct);
+    $('allLong').hidden = !long;
+    set('allLong', long ? 'Only \u201c' + o.long.name + '\u201d goes on until around ' + dayOf(o.end) + clock(o.end) + '.' : '');
+    $('allBar').setAttribute('aria-label', 'All work together' + (idle ? ', all done' : o.pct === null ? '' : ', ' + o.pct + '% done'));
     var bad = items.filter(function (i) { return i.state === 'failed'; }).length;
     set('moreNote', bad ? ' · ' + bad + ' failed' : '');
   }
