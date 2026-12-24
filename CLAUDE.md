@@ -21,7 +21,7 @@ No build step for the site itself. The one exception is the 3D hero: `./build.sh
 | `index.html` | Homepage markup: shared header (nav Services/Platform/Hardware/Status/Deployments, theme toggle, status lamp), hero with the live 3D rack (`#heroRack`), `#rack` services, `#guts` platform, `#iron` hardware, footer, full-screen maintenance dialog. |
 | `styles.css` | All styling for every page except the self-contained splash and 404. Tokens in `:root`, dark tokens under `prefers-color-scheme: dark` and `[data-theme="dark"]`. "Polish pass" section at the end: grain, faceplates, LED glow, hero rack, reveals, View Transitions, reduced-motion overrides. |
 | `shell.js` | Shared by every page: theme toggle (localStorage `bf_theme`), header `.scrolled`, scroll reveals (`[data-reveal]`), inertial wheel scroll on fine pointers, and the status lamp on inner pages (`a.lamp`). Everything motion-related is off under reduced motion. |
-| `planned.js` | One-off planned maintenance: the "Scheduled maintenance" banner under the header of every page. Add windows to its `WINDOWS` list; ended ones hide by themselves. |
+| `planned.js` | One-off planned maintenance: the "Scheduled maintenance" banner under the header of every page except /deployments. Add windows to its `WINDOWS` list; ended ones hide by themselves. |
 | `app.css`, `app.js`, `app.webmanifest`, `icon-*.png` | The iPhone web app (Add to Home Screen): safe areas, tab bar (bottom on an upright phone, at the side when the screen is short or on the iPhone Duo's controls column), reload after 10 min in the background. Loaded last in `<head>` on every page that uses `styles.css`. Fits iPhone 16 and newer (390 to 440 wide) and the iPhone Duo (466x678 closed, 669x951 open, with an 84 pt column at one side). No service worker, on purpose: live status must never come from a cache. |
 | `catalog.js` | `window.BF_CATALOG = {SERVICES, CATS}`: the service catalogue used by the homepage, /status and /admin. |
 | `script.js` | Homepage logic: cards, filter chips, live status (`api.bytefort.xyz/metrics`, 60 s), uptime, maintenance (30 s), hero rack blades + sparkline (round-trip history in localStorage `bf_rtt`), cursor tilt. DOM methods only, never `innerHTML` of remote data. |
@@ -88,6 +88,8 @@ Admin API routes (all under `/api/bf`, `X-BF-Secret` header required except `log
 Partial maintenance lets specific services through via `state.targetServices === 'partial'`: the worker matches the request's **subdomain** (`SUBDOMAIN_SERVICE_MAP` in `worker.js`, e.g. `jellyfin.bytefort.xyz` → `jellyfin`) against `state.affectedServices` — not the URL path, since services live on subdomains. Full maintenance blocks everything except `/admin`.
 
 ## Deployments page (`/deployments`)
+
+**Owner rule (2026-12-24): one big bar at the top with one percentage and one end time, nothing else.** Everything else sits behind the closed "Details" line; put new information there, not beside the bar. `overall()` in the page works the bar out from the homelab jobs and running deploys (tests: `maintenance-worker/overall.test.mjs`). The maintenance banner is left off this page on purpose.
 
 Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes answered before the maintenance gate, so it works during maintenance.
 

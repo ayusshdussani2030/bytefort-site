@@ -22,12 +22,20 @@
      /shell.js and this page through the maintenance gate, so it works during maintenance. -->
 <style>
 .page{padding-top:40px;padding-bottom:10px}
-.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:26px;align-items:end}
-.hero h1{font-size:clamp(2.4rem,6vw,3.8rem);margin:0 0 12px}
-.blurb{color:var(--ink-soft);margin:0;max-width:44ch}
 .card{background:var(--paper-hi);border:var(--edge);border-radius:12px;box-shadow:var(--pop);padding:16px 18px;overflow-x:auto}
-.summary{display:flex;gap:14px;align-items:center}
-.summary .big{font-weight:800;font-size:1.25rem;letter-spacing:-.02em;line-height:1.2}
+.only-read{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.all{padding:clamp(18px,4vw,34px)}
+.all-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 24px}
+.all-pct{font-weight:800;font-size:clamp(4rem,15vw,8rem);line-height:.85;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.all-eta b{display:block;font-weight:800;font-size:clamp(1.35rem,4.4vw,2.2rem);letter-spacing:-.03em;line-height:1.15}
+.all-eta span{font:500 .92rem var(--mono);color:var(--muted)}
+.belt.all-bar{height:clamp(64px,9vw,88px);border-radius:12px;margin:22px 0 0}
+.all-bar.idle>i{background:var(--t-go);animation:none}
+.more{margin-top:22px}
+.more>summary{display:inline-block;list-style:none;font:600 .92rem/1 var(--mono);color:var(--ink);padding:15px 0;margin:0}
+.more>summary::-webkit-details-marker{display:none}
+.more>summary::before{content:'+ ';color:var(--link)}.more[open]>summary::before{content:'\2212  '}
+.more>summary span{color:var(--stop)}
 .owner{margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 14px;box-shadow:3px 3px 0 var(--shade)}
 .owner b{font:600 .74rem var(--mono);text-transform:uppercase;letter-spacing:.08em}
 .owner .meta{margin-right:auto}
@@ -45,7 +53,6 @@
 .badge.s-queued,.badge.s-waiting,.badge.s-pending,.badge.s-requested{background:var(--t-wait)}
 .badge.s-success{background:var(--t-go)}
 .badge.s-failure,.badge.s-timed_out,.badge.s-startup_failure{background:var(--t-stop)}
-.summary .badge{font-size:.78rem;padding:6px 10px;border-width:2px}
 span.s-running,span.s-in_progress{color:var(--link)}
 span.s-queued,span.s-waiting,span.s-pending,span.s-requested{color:var(--wait)}
 span.s-success{color:var(--go)}
@@ -74,7 +81,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
 .empty::before{content:'· ';color:var(--orange)}
 .warn{background:var(--t-wait);font:600 .84rem var(--mono);margin-top:14px}
 .log-row{padding:12px 0;border-bottom:1px dashed var(--rule)}.log-row:last-child{border-bottom:0}
-details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);margin-top:6px}
+.more>summary{cursor:pointer}
 .page-foot{font:.76rem var(--mono);color:var(--muted);margin:30px 0 10px}
 .work-now{border-left:8px solid var(--orange)}.work-now+.work-now{margin-top:14px}
 .work-bad{border-left:8px solid var(--stop)}
@@ -83,7 +90,7 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
 .work-row b,.work-sign b{display:block}
 .work-list{margin-top:14px}.work-note{margin:4px 0}
 @media (max-width:480px){.work-row{grid-template-columns:1fr}}
-@media (max-width:820px){.hero,.grid2{grid-template-columns:1fr}.hide-sm{display:none}}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}.hide-sm{display:none}}
 @media (max-width:480px){.mini{width:44px}td.n{white-space:normal}.owner input{width:100%}.page td,.page th{padding:6px 4px}}
 </style>
 <meta name="mobile-web-app-capable" content="yes" />
@@ -114,24 +121,14 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
 </header>
 
 <main id="main" class="shell page">
-  <section class="hero">
-    <div>
-      <p class="kicker">the assembly line · every change, checked then shipped</p>
-      <h1>Deploy<span class="hl">ments</span></h1>
-      <p class="blurb">Every change to the homelab rolls down this line: checked, merged, then deployed. Here is what is being worked on right now, how long it usually takes, and when it should be done.</p>
-    </div>
-    <div class="card summary" id="summary" role="status" aria-live="polite">
-      <span class="badge s-idle" id="sumBadge">LOADING</span>
-      <div><div class="big" id="sumText">Reading status…</div><div class="meta" id="sumMeta"></div></div>
-    </div>
+  <h1 class="only-read">Deployments</h1>
+  <section class="card all" aria-label="All work together">
+    <div class="all-head"><b class="all-pct" id="allPct">…</b><div class="all-eta"><b id="allEta">Loading</b><span id="allLeft"></span></div></div>
+    <div class="belt all-bar" id="allBar" role="progressbar" aria-label="All work together" aria-valuemin="0" aria-valuemax="100"><i id="allFill"></i></div>
   </section>
 
-  <div class="card owner" id="unlock">
-    <b>owner view</b>
-    <span class="meta" id="modeText">Public view</span>
-    <input type="password" id="pw" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" />
-    <button type="button" id="pwBtn">Show details</button>
-  </div>
+  <details class="more">
+  <summary>Details<span id="moreNote"></span></summary>
   <div class="card warn" id="stale" hidden></div>
 
   <section id="work" aria-label="Homelab work" hidden></section>
@@ -153,7 +150,14 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
   <h2>Logbook <small>recent deploys</small></h2>
   <div class="card" id="history"><div class="empty">No recent deploys.</div></div>
 
+  <div class="card owner" id="unlock">
+    <b>owner view</b>
+    <span class="meta" id="modeText">Public view</span>
+    <input type="password" id="pw" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" />
+    <button type="button" id="pwBtn">Show everything</button>
+  </div>
   <p class="page-foot" id="footer"></p>
+  </details>
 </main>
 
 
@@ -165,14 +169,13 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
   </div>
 </footer>
 <script src="/shell.js"></script>
-<script src="/planned.js"></script>
 <script>
 (function () {
   'use strict';
   var SECRET_KEY = 'bf_admin_ok';           // same key as /admin, so one login covers both
   var POLL_MS = 5000;
   var STALE_ACTIVE_MS = 15 * 60 * 1000;     // the feed rewrites at least every 10 min while active (KV write budget)
-  var snap = null, isDetail = false, clockSkew = 0;
+  var snap = null, isDetail = false, clockSkew = 0, lastOk = 0;
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -278,7 +281,7 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
       card.appendChild(bar);
       card.appendChild(el('div', 'meta', done + ' of ' + jobs.length + ' jobs finished'));
     }
-    if (jobs.length && (live || stateOf(r) !== 'success')) {
+    if (live && jobs.length) {
       var tbl = el('table');
       var thead = el('tr');
       ['Job', 'State', 'Time', 'Usual', ''].forEach(function (h, k) { var th = el('th', k === 3 ? 'hide-sm' : null, h); thead.appendChild(th); });
@@ -314,10 +317,90 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
         tr.appendChild(et);
         tbl.appendChild(tr);
       });
-      if (live) card.appendChild(tbl);
-      else { var d = el('details'); d.appendChild(el('summary', null, jobs.length + ' jobs')); d.appendChild(tbl); card.appendChild(d); }
+      card.appendChild(tbl);
     }
+    if (!live) jobs.forEach(function (j) {
+      if (j.conclusion === 'failure') card.appendChild(el('div', 'fail-note', 'failed: ' + j.name + (j.failedStep ? ', at ' + j.failedStep : '')));
+    });
     return card;
+  }
+
+  // overall:start (tested by maintenance-worker/overall.test.mjs)
+  // Everything as one job: {state: 'idle' | 'busy', pct, end}, times in ms, end null when
+  // unknown. Each job weighs what it is estimated to take. Counted are the running jobs and
+  // deploys, the finished jobs of the same stretch of work, and the planned ones that follow
+  // on it. Half an hour without work starts a new stretch.
+  function overall(items, runs, nowMs) {
+    var GAP = 30 * 60000, HOUR = 3600000;
+    var ms = function (s) { var v = s ? Date.parse(s) : NaN; return isNaN(v) ? null : v; };
+    var live = [], unknown = false;
+    items.filter(function (i) { return i.state === 'running'; }).concat(runs.filter(function (r) { return r.status !== 'completed'; }).map(function (r) {
+      return { started: r.startedAt, eta: r.eta, typicalSec: r.typicalSec, seen: r.updatedAt };
+    })).forEach(function (i) {
+      var a = ms(i.started), b = ms(i.eta) || (a && i.typicalSec ? a + i.typicalSec * 1000 : null);
+      // Over its time by an hour and silent for an hour: it stopped without saying so.
+      if (b && nowMs - b > HOUR && nowMs - (ms(i.seen) || b) > HOUR) return;
+      if (a && b && b > a) live.push({ a: a, b: b }); else unknown = true;
+    });
+    if (!live.length) return { state: unknown ? 'busy' : 'idle', pct: null, end: null };
+    var from = Math.min.apply(null, live.map(function (x) { return x.a; }));
+    var end = Math.max.apply(null, live.map(function (x) { return x.b; }).concat(nowMs));
+    var done = 0, total = 0;
+    live.forEach(function (x) {
+      var all = Math.max(x.b, nowMs) - x.a;
+      done += Math.min(nowMs - x.a, all * 0.97); total += all;
+    });
+    items.filter(function (i) { return i.state === 'done' && ms(i.started) && ms(i.ended); })
+      .sort(function (x, y) { return ms(y.ended) - ms(x.ended); }).forEach(function (i) {
+        if (ms(i.ended) < from - GAP) return;
+        from = Math.min(from, ms(i.started)); done += ms(i.ended) - ms(i.started); total += ms(i.ended) - ms(i.started);
+      });
+    items.filter(function (i) { return i.state === 'next' && i.typicalSec; }).map(function (i) {
+      return { at: startOf(i.time, nowMs), len: i.typicalSec * 1000 };
+    }).filter(function (x) { return x.at; }).sort(function (x, y) { return x.at - y.at; }).forEach(function (x) {
+      if (x.at > end + GAP) return;
+      end = Math.max(end, x.at + x.len); total += x.len;
+    });
+    return { state: 'busy', pct: Math.max(1, Math.min(99, Math.floor(done / total * 100))), end: end > nowMs ? end : null };
+  }
+  // "~8:15 PM" (India time) as the nearest such moment; one just past means it is about to start.
+  function startOf(text, nowMs) {
+    var m = /(\d{1,2}):(\d\d)\s*([AP])M/i.exec(text || '');
+    if (!m) return null;
+    var DAY = 86400000, IST = 5.5 * 3600000;
+    var at = Math.floor((nowMs + IST) / DAY) * DAY - IST + ((m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 3600000 + m[2] * 60000;
+    if (at < nowMs - DAY / 2) at += DAY;
+    return at < nowMs - 3600000 ? null : Math.max(at, nowMs);   // an hour late: not counted on any more
+  }
+  // overall:end
+
+  function leftText(ms) {
+    var m = Math.max(1, Math.round(ms / 60000));
+    if (m < 60) return 'about ' + m + ' min left';
+    m = Math.round(m / 5) * 5;
+    return 'about ' + Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') + ' left';
+  }
+
+  function set(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
+
+  // The one bar at the top.
+  function renderAll() {
+    var items = (work && work.items) || [], runs = (snap && snap.runs) || [];
+    var o = overall(items, runs, now()), idle = o.state === 'idle', left = '';
+    if (idle) {
+      var ends = items.map(function (i) { return t(i.ended); }).concat(runs.map(function (r) { return t(r.updatedAt); })).filter(Boolean);
+      left = ends.length ? 'last job finished ' + clock(Math.max.apply(null, ends)) : '';
+    } else if (o.end) left = leftText(o.end - now());
+    if (Date.now() - lastOk > 60000) left = 'no connection, last update ' + clock(lastOk + clockSkew);
+    var day = o.end && o.end - now() > 12 * 3600000 ? new Date(o.end).toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }) + ' ' : '';
+    set('allPct', idle ? '100%' : o.pct === null ? '…' : o.pct + '%');
+    set('allEta', idle ? 'All done' : o.end ? 'Done around ' + day + clock(o.end) : o.pct === null ? 'Working, no end time yet' : 'Taking longer than planned');
+    set('allLeft', left);
+    $('allBar').className = 'belt all-bar' + (idle ? ' idle' : '');
+    $('allFill').style.width = (idle ? 100 : o.pct || 3) + '%';
+    if (o.pct === null && !idle) $('allBar').removeAttribute('aria-valuenow'); else $('allBar').setAttribute('aria-valuenow', idle ? 100 : o.pct);
+    var bad = items.filter(function (i) { return i.state === 'failed'; }).length;
+    set('moreNote', bad ? ' · ' + bad + ' failed' : '');
   }
 
   // What is being worked on in the homelab, beside the deploys: running, next, done.
@@ -389,39 +472,11 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
   }
 
   function render() {
-    if (!snap) {
-      $('sumBadge').className = 'badge s-none'; $('sumBadge').textContent = 'NO DATA';
-      $('sumText').textContent = 'No deployment status has been published yet.';
-      $('sumMeta').textContent = '';
-      return;
-    }
+    if (!snap) return;
     var runs = snap.runs || [];
     var live = runs.filter(function (r) { return r.status !== 'completed'; });
     var past = runs.filter(function (r) { return r.status === 'completed'; });
     var prs = snap.prs || { open: [], queued: [] };
-    var waiting = (prs.queued || []).filter(function (q) { return q.state === 'waiting'; });
-
-    // Summary
-    var b = $('sumBadge'), txt = $('sumText'), meta = $('sumMeta');
-    if (live.length) {
-      var etas = live.map(function (r) { return t(r.eta); }).filter(Boolean);
-      var eta = etas.length ? Math.max.apply(null, etas) : null;
-      var jobs = 0, done = 0;
-      live.forEach(function (r) { jobs += r.jobs.length; done += r.jobs.filter(function (j) { return j.status === 'completed'; }).length; });
-      b.className = 'badge s-running'; b.textContent = 'DEPLOYING';
-      txt.textContent = live.length + (live.length === 1 ? ' deploy' : ' deploys') + ' running · ' + done + '/' + jobs + ' jobs done';
-      meta.textContent = eta && eta > now() ? 'Expected done ' + clock(new Date(eta).toISOString()) + ' (~' + dur(eta - now()) + ')' : 'No ETA yet';
-    } else if (waiting.length) {
-      b.className = 'badge s-waiting'; b.textContent = 'QUEUED';
-      txt.textContent = waiting.length + ' merged ' + (waiting.length === 1 ? 'change' : 'changes') + ' waiting to deploy';
-      meta.textContent = 'A deploy starts when a runner picks it up.';
-    } else {
-      var last = past[0];
-      var bad = last && last.conclusion !== 'success' && last.conclusion !== 'cancelled';
-      b.className = 'badge s-' + (bad ? 'failure' : 'success'); b.textContent = bad ? 'LAST DEPLOY FAILED' : 'ALL DEPLOYED';
-      txt.textContent = bad ? last.workflow + ' failed' : 'Nothing is deploying right now.';
-      meta.textContent = last ? 'Last deploy finished ' + ago(last.updatedAt) : '';
-    }
 
     var stale = $('stale');
     var age = now() - t(snap.generatedAt);
@@ -471,10 +526,10 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
       if (res.status === 401 && s) { try { localStorage.removeItem(SECRET_KEY); } catch (e) {} setMode(); return load(); }
       return res.json().then(function (d) {
         if (d.serverTime) clockSkew = new Date(d.serverTime).getTime() - Date.now();
-        snap = d.snapshot; work = d.work || null; isDetail = !!d.detail; setMode(); renderWork(); render();
+        snap = d.snapshot; work = d.work || null; isDetail = !!d.detail; lastOk = Date.now(); setMode(); tick();
       });
     }).catch(function () {
-      $('footer').textContent = 'Could not reach bytefort.xyz; retrying.';
+      if (!lastOk) $('allEta').textContent = 'Could not reach bytefort.xyz, trying again';
     });
   }
 
@@ -482,7 +537,7 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
     var on = !!secret();
     $('modeText').textContent = on ? 'Detailed view' : 'Public view';
     $('pw').hidden = on;
-    $('pwBtn').textContent = on ? 'Hide details' : 'Show details';
+    $('pwBtn').textContent = on ? 'Back to public view' : 'Show everything';
   }
 
   $('pwBtn').addEventListener('click', function () {
@@ -498,10 +553,12 @@ details summary{cursor:pointer;font:600 .78rem var(--mono);color:var(--muted);ma
   });
   $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pwBtn').click(); });
 
+  function tick() { if (!lastOk) return; renderAll(); renderWork(); render(); }
+
   setMode();
   load();
   setInterval(load, POLL_MS);
-  setInterval(function () { if (work) renderWork(); if (snap) render(); }, 1000);
+  setInterval(tick, 1000);
 })();
 </script>
 </body>
