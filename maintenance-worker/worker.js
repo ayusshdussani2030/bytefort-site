@@ -222,7 +222,7 @@ function atomFeed(items) {
 // ── Blocked visitors (bytefort.xyz/blocked) ─────────────
 // The homelab sends a visitor here when CrowdSec has banned their address (homelab-config
 // guests/101-rsproxy/crowdsec/cf-ban-sync.py). It writes KV `ban:list` = {bans, appeals}
-// keyed by address and collects `ban:appeal:<address>`; the self-healer answers. A visitor
+// keyed by address and collects `ban:appeal:<address>`; the front door at home answers. A visitor
 // only ever sees, and appeals for, the address they come from. Nothing typed is accepted:
 // the reason is one of a fixed list. One KV write per banned address and day, so a flood of
 // appeals cannot use up the account's daily writes.

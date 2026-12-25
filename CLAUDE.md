@@ -103,7 +103,7 @@ Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes ans
 
 ## Blocked visitors (`/blocked`)
 
-KV `ban:list` in `BYTEFORT_MAINT` (written by the homelab): `{bans: {<address>: {kind, until}}, appeals: {<address>: {state: checking|lifted|kept, why, at}}}`. `GET /api/bf/ban` returns only the caller's own address. `POST /api/bf/ban/appeal` takes one of four fixed reasons (no free text), only from an address in the list, once a day, and writes `ban:appeal:<address>` (24 h). The homelab picks it up within a minute and the self-healer lifts or keeps the ban. Texts for `kind` and `why` are in `blocked/index.html`; the codes come from homelab-config (`cf-ban-sync.py`, `homelab-healer/ban_appeals.py`).
+KV `ban:list` in `BYTEFORT_MAINT` (written by the homelab): `{bans: {<address>: {kind, until}}, appeals: {<address>: {state: checking|lifted|kept, why, at}}}`. `GET /api/bf/ban` returns only the caller's own address. `POST /api/bf/ban/appeal` takes one of four fixed reasons (no free text), only from an address in the list, once a day, and writes `ban:appeal:<address>` (24 h). The front door at home (`cf-ban-sync.py`) picks it up within a minute and lifts or keeps the ban by fixed rules. When Cloudflare's bot check answers one of the page's background requests, the page reloads so that the check can run, then sends the appeal again. Texts for `kind` and `why` are in `blocked/index.html`; the codes come from homelab-config (`cf-ban-sync.py`).
 
 ## Status page routes (site worker)
 

@@ -100,9 +100,9 @@ legend{font-weight:800;font-size:1.25rem;letter-spacing:-.02em;padding:0;margin-
 <label><input type="radio" name="reason" value="unsure">I don't know</label>
 </div></fieldset>
 <div class="row"><button class="btn p" id="send" type="submit">Ask to be unblocked</button></div>
-<p class="note">The self-healer looks at what this address really did and answers in a few minutes. You can ask once a day.</p>
+<p class="note">It looks at what this address really did and answers in a few minutes. You can ask once a day.</p>
 </form>
-<ol class="steps" id="steps" hidden><li class="done"><b>Your appeal is in</b>You can leave this page open.</li><li class="now"><b>The self-healer is reading the log</b>It looks at what this address did, not at who you are.</li><li class="wait"><b>You get an answer here</b>Usually within three minutes.</li></ol>
+<ol class="steps" id="steps" hidden><li class="done"><b>Your appeal is in</b>You can leave this page open.</li><li class="now"><b>The door guard is reading the log</b>It looks at what this address did, not at who you are.</li><li class="wait"><b>You get an answer here</b>Usually within three minutes.</li></ol>
 <p class="err" id="err" role="alert" hidden></p>
 <div class="row" id="go" hidden><a class="btn p" id="open" href="https://bytefort.xyz/">Go to bytefort.xyz</a></div>
 </main>
@@ -113,7 +113,7 @@ var $=function(i){return document.getElementById(i)},card=$('card');
 var from=(new URLSearchParams(location.search).get('from')||'').toLowerCase();
 if(!/^([a-z0-9-]{1,40}\.)?bytefort\.xyz$/.test(from))from='';
 var KIND={login:'Too many wrong sign-ins in a short time.',scan:'Many requests for pages that do not exist.',crawl:'Pages were opened much faster than a person would.',attack:'Requests that look like a search for security holes.',manual:'Blocked by hand.',other:'Traffic that looked automated.'};
-var KEPT={attack:'The log shows requests that look for security holes, so the block stays.',repeat:'This address was unblocked a short time ago and it happened again, so the block stays.',many:'It happened too many times, so the block stays.',manual:'This address was blocked by hand, so the self-healer does not change it.',network:'The whole network this address belongs to is blocked, so the self-healer does not change it.',busy:'Too many blocks were lifted in the last hour, so this one stays for now.',unsure:'The log was not clear enough to lift the block safely.'};
+var KEPT={attack:'The log shows requests that look for security holes, so the block stays.',repeat:'This address was unblocked a short time ago and it happened again, so the block stays.',many:'It happened too many times, so the block stays.',manual:'This address was blocked by hand, so an appeal does not change it.',network:'The whole network this address belongs to is blocked, so an appeal does not change it.',busy:'Too many blocks were lifted in the last hour, so this one stays for now.',unsure:'The log was not clear enough to lift the block safely.'};
 var state=null,sent=0,until=0,timer=0,view='';
 function title(a,b,c){var h=$('title');h.textContent=a;var s=document.createElement('span');s.textContent=b;h.appendChild(s);h.appendChild(document.createTextNode(c||''))}
 function left(){
@@ -138,7 +138,7 @@ function show(v){
   if(v==='blocked'){$('tag').textContent='403 · address blocked';title('The door guard ','stopped you');$('lead').textContent='It blocks internet addresses whose traffic looks like an attack. Sometimes that catches a real visitor. If that is you, ask it to look again.'}
   else if(v==='pending'){$('tag').textContent='403 · address blocked';title('The door guard ','stopped you');$('lead').textContent='It blocks internet addresses whose traffic looks like an attack. The details of this block are not here yet. This page checks again by itself.'}
   else if(v==='checking'){$('tag').textContent='appeal received';title('Taking ','another look');$('lead').textContent='This page updates by itself.'}
-  else if(v==='lifted'){$('tag').textContent='block lifted';title('You\'re ','back in');$('lead').textContent='The self-healer checked the log and lifted the block. It can take a minute until every page opens.'}
+  else if(v==='lifted'){$('tag').textContent='block lifted';title('You\'re ','back in');$('lead').textContent='The door guard checked the log and lifted the block. It can take a minute until every page opens.'}
   else if(v==='kept'){$('tag').textContent='appeal answered';title('The block ','stays');$('lead').textContent=(KEPT[ap.why]||KEPT.unsure)+(until?' It still ends by itself.':'')}
   else if(v==='clear'){$('tag').textContent='all good';title('You\'re ','not blocked');$('lead').textContent='This page is for addresses the door guard has stopped. Yours is fine.'}
 }
@@ -157,20 +157,38 @@ function pickView(){
   return from?'pending':'clear';
 }
 function next(){clearTimeout(timer);if(view!=='lifted'&&view!=='clear')timer=setTimeout(load,view==='checking'||view==='pending'?15000:60000)}
+// Cloudflare can answer a background request with its browser check, which only runs on a page load.
+// So load the page again, once a minute at most, and send an appeal that was stopped this way after it.
+function checked(r,reason){
+  if(r.headers.get('cf-mitigated')!=='challenge')return false;
+  try{
+    if(Date.now()-(+sessionStorage.getItem('bf_check')||0)<60000)return false;
+    sessionStorage.setItem('bf_check',Date.now());if(reason)sessionStorage.setItem('bf_reason',reason);
+  }catch(e){return false}
+  location.reload();return true;
+}
+function resend(){
+  var v=null;try{v=sessionStorage.getItem('bf_reason');sessionStorage.removeItem('bf_reason')}catch(e){}
+  var c=view==='blocked'&&v&&document.querySelector('input[value="'+v.replace(/[^a-z]/g,'')+'"]');
+  if(c){c.checked=true;send(c.value)}
+}
 function fail(t){$('err').textContent=t;$('err').hidden=false}
 function load(){
-  return fetch('/api/bf/ban',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(s){state=s;show(pickView())})
+  return fetch('/api/bf/ban',{cache:'no-store'}).then(function(r){if(view!=='blocked'&&checked(r))return new Promise(function(){});if(!r.ok)throw 0;return r.json()}).then(function(s){state=s;show(pickView());resend()})
     .catch(function(){if(!state){state={};show('pending')}}).then(next);
 }
 $('form').addEventListener('submit',function(e){
   e.preventDefault();
-  var c=document.querySelector('input[name=reason]:checked');if(!c)return;
+  var c=document.querySelector('input[name=reason]:checked');if(c)send(c.value);
+});
+function send(reason){
   $('send').disabled=true;$('err').hidden=true;
-  fetch('/api/bf/ban/appeal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:c.value})}).then(function(r){
+  fetch('/api/bf/ban/appeal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:reason})}).then(function(r){
+    if(checked(r,reason))return;
     if(r.ok||r.status===409){sent=Date.now();show('checking');next();return}
     fail(r.status===429?'Too many tries. Wait a minute, then ask again.':'That did not go through. Try again in a minute.');
   }).catch(function(){fail('No connection. Check your internet and try again.')}).then(function(){$('send').disabled=false});
-});
+}
 setInterval(left,15000);load();
 })()
 </script>
