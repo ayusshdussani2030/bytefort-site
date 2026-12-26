@@ -20,7 +20,6 @@ const TARGETS = [
   // app itself answers with 401 (expect), so nothing private is exposed.
   { name: 'Checkmk', url: 'https://monitoring.bytefort.xyz/cmk/check_mk/themes/facelift/images/favicon.ico', timeout: 5000, type: 'http' },
   { name: 'Grafana', url: 'https://grafana.bytefort.xyz/api/health', timeout: 5000, type: 'http' },
-  { name: 'Wazuh', url: 'https://wazuh.bytefort.xyz/ui/favicons/favicon.ico', timeout: 5000, type: 'http' },
   { name: 'NetBox', url: 'https://netbox.bytefort.xyz/static/netbox.ico', timeout: 5000, type: 'http' },
   { name: 'Frigate', url: 'https://frigate.bytefort.xyz/api/version', timeout: 5000, type: 'http', expect: [401] },
   { name: 'code-server', url: 'https://code.bytefort.xyz/_static/src/browser/media/favicon.ico', timeout: 5000, type: 'http' },

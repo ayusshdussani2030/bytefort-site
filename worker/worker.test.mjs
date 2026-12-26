@@ -224,7 +224,7 @@ test('an expected app 401 counts online, the Authentik redirect never does', asy
     if (url.includes('code.')) return new Response('bad gateway', { status: 503 });
     if (url.includes('monitoring')) return new Response('', { status: 502 });
     if (url.includes('frigate')) return new Response('', { status: 401 });
-    if (url.includes('wazuh')) return new Response('', { status: 302, headers: { location: 'https://wazuh.bytefort.xyz/outpost.goauthentik.io/start' } });
+    if (url.includes('hermes')) return new Response('', { status: 302, headers: { location: 'https://hermes.bytefort.xyz/outpost.goauthentik.io/start' } });
     if (url.includes('netbox')) return new Response('', { status: 401 });
     return new Response('', { status: 200 });
   });
@@ -232,7 +232,7 @@ test('an expected app 401 counts online, the Authentik redirect never does', asy
   const data = await res.json();
   const by = Object.fromEntries(data.services.map((s) => [s.name, s.status]));
   assert.equal(by.Frigate, 'online');
-  assert.equal(by.Wazuh, 'offline');
+  assert.equal(by['Hermes Agent'], 'offline');
   assert.equal(by.NetBox, 'offline'); // 401 only counts where the target expects it
   assert.ok(!('expect' in data.services[0]));
   assert.equal(by.n8n, 'maintenance');
