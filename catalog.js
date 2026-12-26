@@ -31,8 +31,7 @@
     { key: 'homeassistant', name: 'Home Assistant', cat: 'home', access: 'public', probe: 'Home Assistant', desc: 'Lights, speakers, climate and automations, with single sign-on.' },
     { key: 'frigate', name: 'Frigate', cat: 'home', access: 'signin', probe: 'Frigate', desc: 'Camera recorder with GPU object detection on 8 cameras.' },
 
-    { key: 'monitoring', name: 'Checkmk', cat: 'ops', access: 'signin', probe: 'Checkmk', desc: 'Monitors every host, switch, disk and service; alerts feed the self-healer.' },
-    { key: 'grafana', name: 'Grafana', cat: 'ops', access: 'signin', probe: 'Grafana', desc: 'Dashboards and alerts for every server and service, fed by Prometheus. Taking over from Checkmk.' },
+    { key: 'grafana', name: 'Grafana', cat: 'ops', access: 'signin', probe: 'Grafana', desc: 'Dashboards and alerts for every server and service, fed by Prometheus. Alerts go to the self-healer.' },
     { key: 'netbox', name: 'NetBox', cat: 'ops', access: 'signin', probe: 'NetBox', desc: 'Source of truth for devices, addresses and cabling.' },
     { key: 'fleet', name: 'Fleet', cat: 'ops', access: 'lan', probe: 'Fleet', desc: 'Device management and inventory for the family computers.' },
     { key: 'sectest', name: 'Security testing', cat: 'ops', access: 'lan', probe: 'Security testing', link: false, host: 'sectest VM', desc: 'Scanners and an AI agent (on the DGX model) that test the homelab\'s own security. Every command is checked against a scope that allows only the owner\'s own systems.' },
