@@ -18,7 +18,6 @@ const TARGETS = [
   // Authentik-gated services: each probe path is opened in Authentik (homelab-config
   // guests/110-authentik/sso-health-paths.py). A static file, or an API path that the
   // app itself answers with 401 (expect), so nothing private is exposed.
-  { name: 'Checkmk', url: 'https://monitoring.bytefort.xyz/cmk/check_mk/themes/facelift/images/favicon.ico', timeout: 5000, type: 'http' },
   { name: 'Grafana', url: 'https://grafana.bytefort.xyz/api/health', timeout: 5000, type: 'http' },
   { name: 'NetBox', url: 'https://netbox.bytefort.xyz/static/netbox.ico', timeout: 5000, type: 'http' },
   { name: 'Frigate', url: 'https://frigate.bytefort.xyz/api/version', timeout: 5000, type: 'http', expect: [401] },
