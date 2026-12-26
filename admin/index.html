@@ -349,7 +349,9 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     const services = catalog.filter((s) => s.link !== false && !s.host)
       .map((s) => ({ name: s.name, url: s.key + '.bytefort.xyz', key: s.key }));
 
-    const checked = new Set(data.affectedServices || []);
+    // Nothing stays ticked once the switch is off: one stray tap on it would close the
+    // services of last time again (Frigate, 25 December 2026).
+    const checked = new Set((data.enabled && data.affectedServices) || []);
 
     let html = '';
     services.forEach(svc => {
