@@ -19,7 +19,6 @@ routes = [
   { pattern = "jellyfin.bytefort.xyz/*", zone_name = "bytefort.xyz" },
   { pattern = "seerr.bytefort.xyz/*", zone_name = "bytefort.xyz" },
   { pattern = "netbird.bytefort.xyz/*", zone_name = "bytefort.xyz" },
-  { pattern = "npm.bytefort.xyz/*", zone_name = "bytefort.xyz" },
   { pattern = "ripper.bytefort.xyz/*", zone_name = "bytefort.xyz" },
   { pattern = "speedtest.bytefort.xyz/*", zone_name = "bytefort.xyz" },
   { pattern = "vault.bytefort.xyz/*", zone_name = "bytefort.xyz" },

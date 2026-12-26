@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Which branch is live
 
-**`maintenance` is the branch that is live on bytefort.xyz**, deployed as the Cloudflare Worker `bytefort-site` (config `maintenance-worker/wrangler.toml`, which serves this directory as Workers static assets). The repository's default branch `bytefort-site` is an older static-only copy, and `api`/`api-bytefort`/`website` carry the `bytefort-metrics` health worker (`worker/`) behind `api.bytefort.xyz`. Branch from `maintenance` and open pull requests against it. Check the live site with `curl -s https://bytefort.xyz/ | md5sum` against `git show origin/maintenance:index.html | md5sum` (Cloudflare injects a challenge script into the HTML, so compare `script.js`/`styles.css` for an exact match).
+**`maintenance` is the branch that is live on bytefort.xyz**, deployed as the Cloudflare Worker `bytefort-site` (config `maintenance-worker/wrangler.toml`, which serves this directory as Workers static assets). The repository's default branch `bytefort-site` is an older static-only copy, and `api`/`api-bytefort`/`website` carry the `bytefort-metrics` health worker (`worker/`, only on that branch) behind `api.bytefort.xyz`. A merge to `maintenance` goes live by itself within about 10 minutes; a merge to `api` does **not**: run homelab-config's `homelab-manage` with `action=bytefort-health target=apply`. Branch from `maintenance` and open pull requests against it. Check the live site with `curl -s https://bytefort.xyz/ | md5sum` against `git show origin/maintenance:index.html | md5sum` (Cloudflare injects a challenge script into the HTML, so compare `script.js`/`styles.css` for an exact match).
 
 ## Dev server
 
@@ -20,13 +20,13 @@ No build step for the site itself. The one exception is the 3D hero: `./build.sh
 |------|------|
 | `index.html` | Homepage markup: shared header (nav Services/Platform/Hardware/Status/Deployments, theme toggle, status lamp), hero with the live 3D rack (`#heroRack`), `#rack` services, `#guts` platform, `#iron` hardware, footer, full-screen maintenance dialog. |
 | `styles.css` | All styling for every page except the self-contained splash and 404. Tokens in `:root`, dark tokens under `prefers-color-scheme: dark` and `[data-theme="dark"]`. "Polish pass" section at the end: grain, faceplates, LED glow, hero rack, reveals, View Transitions, reduced-motion overrides. |
-| `shell.js` | Shared by every page: theme toggle (localStorage `bf_theme`), header `.scrolled`, scroll reveals (`[data-reveal]`), inertial wheel scroll on fine pointers, and the status lamp on inner pages (`a.lamp`). Everything motion-related is off under reduced motion. |
+| `shell.js` | Shared by every page: theme toggle (localStorage `bf_theme`), the words and colour of the status lamp (`BF_LAMP`: without an answer it says "no signal", never "all good"), header `.scrolled`, scroll reveals (`[data-reveal]`), inertial wheel scroll on fine pointers, and the status lamp on inner pages (`a.lamp`). Everything motion-related is off under reduced motion. |
 | `planned.js` | One-off planned maintenance: the "Scheduled maintenance" banner under the header of every page except /deployments. Add windows to its `WINDOWS` list; ended ones hide by themselves. |
 | `app.css`, `app.js`, `app.webmanifest`, `icon-*.png` | The iPhone web app (Add to Home Screen): safe areas, tab bar (bottom on an upright phone, at the side when the screen is short or on the iPhone Duo's controls column), reload after 10 min in the background. Loaded last in `<head>` on every page that uses `styles.css`. Fits iPhone 16 and newer (390 to 440 wide) and the iPhone Duo (466x678 closed, 669x951 open, with an 84 pt column at one side). No service worker, on purpose: live status must never come from a cache. |
 | `catalog.js` | `window.BF_CATALOG = {SERVICES, CATS}`: the service catalogue used by the homepage, /status and /admin. |
 | `script.js` | Homepage logic: cards, filter chips, live status (`api.bytefort.xyz/metrics`, 60 s), uptime, maintenance (30 s), hero rack blades + sparkline (round-trip history in localStorage `bf_rtt`), cursor tilt. DOM methods only, never `innerHTML` of remote data. |
 | `rack3d.js` (built), `src/rack3d.js`, `build.sh`, `package.json` | The real-time 3D rack in the hero (three.js 0.187, bundled by esbuild; run `./build.sh` after editing `src/rack3d.js` and commit both). It models the actual cabinet: patch panel, Enterasys, Dell PC8024F, OPNsense, pve/pve2 (R720), TrueNAS (R720xd), PDU. Each public service is a drive caddy (`HOME` maps services to hosts); its LEDs come from `/metrics` via `feed3d()` in script.js. Loaded only with WebGL2 and without Save-Data; reduced motion renders still frames; the HTML rack stays as the fallback. `src/`, `build.sh`, `package*.json` are in `.assetsignore`. |
-| `status/index.html`, `status/status.js` | bytefort.xyz/status: banner, components grouped like the homepage, per-day (or per-month) uptime bars from `api.bytefort.xyz/history` with tooltips, incident log (auto incidents + admin notes), feeds. Planned maintenance never counts as downtime. |
+| `status/index.html`, `status/status.js` | bytefort.xyz/status: banner, components grouped like the homepage, per-day (or per-month) uptime bars from `api.bytefort.xyz/history` with tooltips, incident log (auto incidents + admin notes), feeds. Planned maintenance never counts as downtime. A record whose last check is over 90 min old is shown as "unknown" with the time of that check. |
 | `deployments/index.html` | /deployments, uses the shared shell (see below). |
 | `admin/index.html` | /admin: maintenance controls + "Status notes" editor (incidents shown on /status). |
 | `offline/index.html` | "This service is offline" page (self-contained). The site worker serves it as a 503 on a routed service subdomain when Cloudflare cannot reach home (520-526/530 or a failed fetch); Envoy serves the same page (homelab-config `envoy/error-pages/503.html`, keep the two identical) when only that service's upstream is down. `/offline/?service=<name>` is a preview. |
@@ -44,17 +44,17 @@ No branch protection (owner's choice). The gate is at deploy time: homelab-confi
 
 ## Services
 
-`SERVICES` in `catalog.js` is the catalogue: every Envoy vhost. `key` is the subdomain and maintenance key; `access` is `public`, `signin` (Authentik gate) or `lan`; `probe` is the name in the status API. Public services are probed from the internet by the status worker; LAN-only services are checked from inside by homelab-config `cloudflare/inside_probe.py` (k3s CronJob `bytefort-inside-probe`, KV `inside` in BYTEFORT_UPTIME, `source: 'inside'`) and read `unknown` ("no reading") when that feed is over 12 min old. Gated services are probed at one ungated path (homelab-config `guests/110-authentik/sso-health-paths.py`).
+`SERVICES` in `catalog.js` is the catalogue: every Envoy vhost. `key` is the subdomain and maintenance key; `access` is `public`, `signin` (Authentik gate) or `lan`; `probe` is the name in the status API. Public services are probed from the internet by the status worker; LAN-only services are checked from inside by homelab-config `cloudflare/inside_probe.py` (job `bytefort-inside-probe` on the VM `jobs`, KV `inside` in BYTEFORT_UPTIME, `source: 'inside'`) and read `unknown` ("no reading") when that feed is over 12 min old. Gated services are probed at one ungated path (homelab-config `guests/110-authentik/sso-health-paths.py`).
 
 **The site must keep working with the homelab down** (owner rule 2026-12-13): it is served from Cloudflare (static assets + KV), the status worker probes from Cloudflare, and nothing at request time may call the homelab. The homelab only pushes (deploys, maintenance state, deploy feed, inside feed). Maintenance the homelab turned on (`activatedBy` homelab-maint / homelab-svc-maint) is ignored by the site worker 10 min after its end time (`effectiveState`), so a dead homelab cannot leave the site stuck in maintenance. Tests: `node --test maintenance-worker/maintenance.test.mjs`.
 
 **homelab-config enforces this list** (`cloudflare/site_catalog.py`, map `cloudflare/site-catalog.toml`): its CI fails when an Envoy vhost or a VM in `services.tf` has no card here (or no stated reason to be left out), when a mapped key has no card in `catalog.js` on `maintenance`, or when a card's `probe` is not probed by the status worker on branch `api`. So add the card here first, then the homelab PR goes green. Optional card fields: `host` (shown and linked instead of `<key>.bytefort.xyz`), `path` (link path), `link: false` (no link, for things that are not web pages, e.g. NTP), `idle` (state text when there is no probe). The 3D rack has 28 real bays (pve 8, pve2 8, TrueNAS 12); past that the 2U blank becomes an expansion shelf whose bay grid grows (3 rows, more columns), so every probed service always gets a caddy.
 
-When adding or removing a service: `catalog.js`, `SERVICE_NAMES` in `maintenance/index.html`, the worker's `TARGETS` on branch `api` (if public) plus its health path in homelab-config, and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should redirect during maintenance.
+When adding or removing a service: `catalog.js`, `SERVICE_NAMES` in `maintenance/index.html`, the worker's `TARGETS` on branch `api` (if public) plus its health path in homelab-config (then deploy branch `api`, see the top), and `SUBDOMAIN_SERVICE_MAP` + `routes` in `maintenance-worker/` only if the subdomain should redirect during maintenance. The deployer uploads code only: a new route must also be added to the Worker in Cloudflare, and a removed one taken off there.
 
 ## Status history
 
-The status worker (branch `api`) keeps per-IST-day rollups forever in KV `BYTEFORT_UPTIME` key `history` (`days[YYYY-MM-DD][probe]=[upMs,downMs,maintMs]`), incidents in `incidents`, and serves both at `GET /history`. Older days can be backfilled into key `backfill` (`{source:'checkmk', note, generatedAt, days:{...same shape}}`); probe data wins where both exist and backfilled days are marked on /status. Days with no data are grey.
+The status worker (branch `api`) keeps per-IST-day rollups forever in KV `BYTEFORT_UPTIME` key `history` (`days[YYYY-MM-DD][probe]=[upMs,downMs,maintMs]`), incidents in `incidents`, and serves both at `GET /history` with `checkedAt` and `stale`. Older days can be backfilled into key `backfill` (`{source:'checkmk', note, generatedAt, days:{...same shape}}`); probe data wins where both exist and backfilled days are marked on /status. Days with no data are grey.
 
 ## Accessibility
 
@@ -68,13 +68,13 @@ The full-screen dialog uses `hidden` plus explicit `top/right/bottom/left` (no `
 
 ## Maintenance mode + admin panel
 
-A second, separate Cloudflare Worker (`maintenance-worker/`) sits in front of `bytefort.xyz` and is distinct from the `worker/` health-check worker that serves `api.bytefort.xyz`.
+A second, separate Cloudflare Worker (`maintenance-worker/`) sits in front of `bytefort.xyz` and is distinct from the health-check worker (branch `api`) that serves `api.bytefort.xyz`.
 
 | Path | Role |
 |------|------|
 | `maintenance-worker/worker.js` | Maintenance gate + admin API. Binds KV namespace `BYTEFORT_MAINT`, deployed as Worker `bytefort-site`. |
 | `maintenance-worker/wrangler.toml` | Worker config. Admin password is a secret (`wrangler secret put ADMIN_PASSWORD`), never hardcoded. |
-| `maintenance-worker/setup.js` | One-time helper to create the `BYTEFORT_MAINT` KV namespace. |
+| `maintenance-worker/*.test.mjs` | Tests: the gate and its routes, admin and password guesses (`admin`), what the pages show without fresh data (`pages`), bans, maintenance, /deployments' bar, planned windows. |
 | `admin/index.html` | Password-gated admin panel, served at `/admin` by the worker (fetches `admin/index.html` internally). |
 | `maintenance/index.html` | Maintenance splash page, served whenever maintenance mode is enabled (fetches `maintenance/index.html` internally). |
 
@@ -82,6 +82,10 @@ Admin API routes (all under `/api/bf`, `X-BF-Secret` header required except `log
 - `POST /admin/login` — validates password, returns it as the session token
 - `POST /maintenance/toggle`, `/maintenance/message`, `/maintenance/services` — mutate maintenance state
 - `GET /maintenance/status` — public, polled by `index.html` and `maintenance/index.html`
+
+**Password guesses:** after 10 wrong ones in 5 minutes an address (IPv6: its /48) gets a 429 until the five minutes are over; while all addresses together have more than 50, each gets 3. Counted in memory and in Cloudflare's cache, so per Cloudflare location and at no KV cost. Other addresses, the owner's too, are never locked out by it. The password should still be long and random.
+
+**KV rules in this worker:** `readKv()` remembers an answer for a few seconds (maintenance 10 s, feeds 30 s, schedule 5 min) because all of the owner's Workers share 100,000 free reads a day. A key that is missing is an empty value; a read that **fails** is an error: the route answers 503 and nothing is written, otherwise one bad read would replace the whole list with an empty one. Code that changes a value must read it with `ttlMs` 0. Visitors of the services are always let through when KV fails.
 
 **Weekly scheduled maintenance** (homelab rolling reboots, Sundays 00:30 IST) is driven from the homelab, not from here: `cloudflare/bytefort_maint_sync.py` in homelab-config writes KV key `maintenance:schedule` (`{nextStart, nextEnd, summary}`) and, while the window runs, sets `maintenance:state` to partial maintenance with no affected services and `activatedBy: "homelab-maint"` (so subdomains keep working). `/api/bf/maintenance/status` returns these as `schedule` and `scheduled`; the services section shows the next window, and during it down services read "maintenance" and the nav reads MAINTENANCE. The sync never touches maintenance that the admin panel turned on.
 
@@ -95,11 +99,11 @@ The worker only sees visitors from outside, and only on the subdomains it routes
 
 Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes answered before the maintenance gate, so it works during maintenance.
 
-- `GET /api/bf/deploys` — public snapshot from KV `deploy:public` (workflow/job names, states, timings, ETAs, PR numbers; no titles, step names, links or addresses).
-- `GET /api/bf/deploys/detail` — KV `deploy:detail` (adds PR titles, current/failing step, GitHub links); needs `X-BF-Secret` = admin password. The page reuses `/admin`'s `localStorage` key `bf_admin_ok`, so one login covers both.
+- `GET /api/bf/deploys` — public snapshot, the `public` half of KV `deploy` (workflow/job names, states, timings, ETAs, PR numbers; no titles, step names, links or addresses).
+- `GET /api/bf/deploys/detail` — the `detail` half (adds PR titles, current/failing step, GitHub links); needs `X-BF-Secret` = admin password. The page reuses `/admin`'s `localStorage` key `bf_admin_ok`, so one login covers both.
 - Both routes also return `work`, the "Homelab work" list (running, next, done) from KV `work:board` (one item per job, homelab-config `scripts/work.py` and `cloudflare/work_board.py`) and `work:live` (a whole list, `cloudflare/work_live.py`). Items with `owner: true` are dropped in the worker unless the admin password is sent.
-- Both keys are written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it polls GitHub every 20 s while anything runs and writes only on change (+3 min heartbeat). The page flags the feed stale if `active` and older than 6 min.
-- A rebuild of the site only needs to keep the two routes, the two KV keys and the page (or render the same JSON).
+- The key is written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it looks at GitHub once a minute while anything runs, and rewrites the key on a change (at most every 90 s) or after 10 min. The page asks every 20 s while it is visible, flags the feed stale if `active` and older than 15 min, and says so when it has no data.
+- A rebuild of the site only needs to keep the two routes, the KV key and the page (or render the same JSON).
 
 ## Blocked visitors (`/blocked`)
 
