@@ -2,7 +2,7 @@
 // Bind BYTEFORT_MAINT (KV namespace) in wrangler.toml
 // Set the admin password as a secret, not in source: `wrangler secret put ADMIN_PASSWORD`
 
-const MAX_API_ATTEMPTS = 10; // per minute
+const MAX_API_ATTEMPTS = 10; // the owner's own changes per minute (each is a KV write)
 
 // ── Helpers ─────────────────────────────────────────────
 function json(body, status = 200, extraHeaders = {}) {
@@ -24,10 +24,56 @@ function fetchAsset(env, req, pathname) {
   }));
 }
 
-// Password-only auth (admin is served through Cloudflare — no IP filtering needed)
-function checkAdminAuth(req, env) {
-  if (!env.ADMIN_PASSWORD || getSecret(req) !== env.ADMIN_PASSWORD) return json({ error: 'invalid-password' }, 401);
-  return null;
+// ── Admin password: guesses are limited ─────────────────
+// Wrong passwords count per address, wherever they are tried (login, admin API, detailed
+// deployments). An address gets GUESSES in five minutes; while all addresses together make
+// more than GUESSES_ALL, each one gets only GUESSES_BUSY. So a stranger can never use up
+// the owner's tries, and the owner's own typos are forgotten after five minutes.
+// Counted in memory and in the cache of the Cloudflare location, because an instance does
+// not live long. Not in KV: each guess would use one of the 1,000 free writes a day.
+const GUESS_WINDOW_S = 300, GUESSES = 10, GUESSES_ALL = 50, GUESSES_BUSY = 3;
+const guesses = new Map(); // who -> wrong tries, each its time in ms * 1000 plus a running number
+let tries = Math.floor(Math.random() * 1000);
+const recent = (t, now) => now - t / 1000 < GUESS_WINDOW_S * 1000;
+const guessUrl = (who) => 'https://guesses.invalid/' + encodeURIComponent(who); // no host of ours, so nobody can ask for it
+
+// One home or phone has a whole IPv6 network to itself, so those count together (/48).
+function guesser(req) {
+  const ip = clientIp(req);
+  return ip.includes(':') ? 'v6-' + (ipValue(ip)[1] >> 80n).toString(16) : ip || 'unknown';
+}
+
+async function wrongTries(who, now) {
+  let seen = guesses.get(who) || [];
+  try {
+    const kept = await caches.default.match(guessUrl(who));
+    if (kept) seen = seen.concat(await kept.json());
+  } catch (e) {} // no cache here: memory alone
+  return [...new Set(seen)].filter((t) => recent(t, now));
+}
+
+// null for the right password, else the answer to send.
+async function checkPassword(req, env, given) {
+  if (!env.ADMIN_PASSWORD || typeof given !== 'string' || !given) return json({ error: 'invalid-password' }, 401);
+  const now = Date.now(), mine = now * 1000 + (tries++ % 1000), who = [guesser(req), 'all'];
+  const forget = () => who.forEach((w) => guesses.set(w, (guesses.get(w) || []).filter((t) => t !== mine)));
+  if (guesses.size > 5000) for (const [w, times] of guesses) if (!times.some((t) => recent(t, now))) guesses.delete(w);
+  // Counted before the first wait, so that tries sent at the same moment see each other.
+  who.forEach((w) => guesses.set(w, [...(guesses.get(w) || []), mine]));
+  const [own, all] = await Promise.all(who.map((w) => wrongTries(w, now)));
+  if (own.length > (all.length > GUESSES_ALL ? GUESSES_BUSY : GUESSES)) {
+    forget(); // a refused try is not checked, so it does not make the wait longer either
+    return json({ error: 'rate-limited' }, 429, { 'Retry-After': String(GUESS_WINDOW_S) });
+  }
+  if (given === env.ADMIN_PASSWORD) { forget(); return null; }
+  await Promise.all([own, all].map(async (times, i) => {
+    const kept = times.slice(-2 * GUESSES_ALL);
+    guesses.set(who[i], [...new Set([...kept, ...(guesses.get(who[i]) || [])])]);
+    try {
+      await caches.default.put(guessUrl(who[i]), new Response(JSON.stringify(kept), { headers: { 'Cache-Control': 'max-age=' + GUESS_WINDOW_S } }));
+    } catch (e) {}
+  }));
+  return json({ error: 'invalid-password' }, 401);
 }
 
 // Rate limit: max attempts per minute
@@ -44,11 +90,26 @@ function checkRateLimit(name) {
 }
 
 // ── KV access ───────────────────────────────────────────
-async function getState(kv) {
-  try {
-    const raw = await kv.get('maintenance:state', 'json');
-    if (raw) return raw;
-  } catch (e) {}
+// The free plan counts every read (100,000 a day for everything here), so what visitors ask
+// for is remembered for a few seconds. Whoever changes a value reads KV itself (ttlMs 0).
+// A read that fails throws: "could not read" must never look like "nothing stored".
+const STATE_MS = 10000, SCHEDULE_MS = 300000, FEED_MS = 30000;
+const remembered = new WeakMap(); // KV binding -> Map(key -> { at, value })
+async function readKv(kv, key, ttlMs) {
+  if (!remembered.has(kv)) remembered.set(kv, new Map());
+  const mem = remembered.get(kv), hit = mem.get(key), now = Date.now();
+  if (hit && now - hit.at < ttlMs) return hit.value;
+  const value = await kv.get(key, 'json');
+  mem.set(key, { at: now, value });
+  return value;
+}
+const tryLater = () => json({ error: 'try-later' }, 503, { 'Cache-Control': 'no-store' });
+
+async function getState(kv, ttlMs) {
+  return (await readKv(kv, 'maintenance:state', ttlMs)) || noMaintenance();
+}
+
+function noMaintenance() {
   return {
     enabled: false,
     message: 'Hey — we\'re doing some maintenance on the homelab. Everything will be back up in a few hours.',
@@ -64,14 +125,16 @@ async function getState(kv) {
 // own here if the homelab cannot switch it off: bytefort.xyz runs on Cloudflare so
 // that it keeps telling the truth when the homelab is down, and a record left on by
 // a dead homelab would otherwise show "maintenance" forever and hide the outage.
-// Admin-panel maintenance is never touched. GRACE covers a sync running late.
+// Admin-panel maintenance never ends here; only the homelab's own entries still in its
+// record do. GRACE covers a sync running late.
 const HOMELAB_BY = ['homelab-maint', 'homelab-svc-maint'];
 const HOMELAB_GRACE_MS = 10 * 60000;
 function effectiveState(state, now = Date.now()) {
-  if (!state || !state.enabled || !HOMELAB_BY.includes(state.activatedBy)) return state;
+  if (!state || !state.enabled) return state;
   const live = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) && t + HOMELAB_GRACE_MS > now; };
   const sm = state.svcMaint && typeof state.svcMaint === 'object' ? state.svcMaint : {};
   const keptSvc = Object.fromEntries(Object.entries(sm).filter(([, until]) => live(until)));
+  if (!HOMELAB_BY.includes(state.activatedBy)) return state.svcMaint ? { ...state, svcMaint: keptSvc } : state;
   const windowOn = state.activatedBy === 'homelab-maint' && live(state.estimatedRestore);
   const affected = (state.affectedServices || []).filter((k) => !(k in sm) || k in keptSvc);
   if (!windowOn && !affected.length) {
@@ -91,7 +154,6 @@ const SUBDOMAIN_SERVICE_MAP = {
   jellyfin: 'jellyfin',
   seerr: 'seerr',
   netbird: 'netbird',
-  npm: 'npm',
   ripper: 'ripper',
   speedtest: 'speedtest',
   vault: 'vault',
@@ -127,12 +189,10 @@ function workView(parts, detail) {
 const SHELL_ASSETS = new Set(['/styles.css', '/shell.js', '/planned.js', '/catalog.js', '/favicon.svg', '/favicon-32.png', '/favicon-16.png', '/apple-touch-icon.png', '/app.css', '/app.js', '/app.webmanifest', '/icon-192.png', '/icon-512.png', '/status/status.js']);
 const HISTORY_URL = 'https://api.bytefort.xyz/history';
 
-async function getNotes(kv) {
-  try {
-    const raw = await kv.get(NOTES_KEY, 'json');
-    if (Array.isArray(raw)) return raw;
-  } catch (e) {}
-  return [];
+async function getNotes(kv, ttlMs) {
+  const raw = await readKv(kv, NOTES_KEY, ttlMs);
+  if (raw !== null && !Array.isArray(raw)) throw new Error(NOTES_KEY + ' is not a list');
+  return raw || [];
 }
 
 function isoOrNull(v) {
@@ -180,7 +240,7 @@ async function feedItems(kv) {
       }
     }
   } catch (e) {}
-  for (const n of await getNotes(kv)) {
+  for (const n of await getNotes(kv, FEED_MS).catch(() => [])) {
     items.push({
       id: n.id, title: n.title + ' [' + n.status + ']',
       text: n.body + (n.services.length ? '\nAffects: ' + n.services.join(', ') : ''),
@@ -237,11 +297,33 @@ function clientIp(req) {
   try { return new URL('http://[' + ip + ']/').hostname.slice(1, -1); } catch (e) { return ''; }
 }
 
+// An address as [its length in bits, its number].
+function ipValue(ip) {
+  if (!ip.includes(':')) return [32, ip.split('.').reduce((n, p) => n * 256n + BigInt(p), 0n)];
+  const [a, b] = ip.split('::').map((s) => (s ? s.split(':') : []));
+  const parts = b ? [...a, ...Array(8 - a.length - b.length).fill('0'), ...b] : a;
+  return [128, parts.reduce((n, p) => n * 65536n + BigInt('0x' + p), 0n)];
+}
+
+function inNetwork(ip, net) {
+  try {
+    const [base, len] = net.split('/'), [bits, value] = ipValue(ip), [netBits, netValue] = ipValue(base);
+    const host = BigInt(bits - Number(len));
+    return bits === netBits && value >> host === netValue >> host;
+  } catch (e) { return false; }
+}
+
 async function banView(kv, ip, now = Date.now()) {
   const list = (await kv.get('ban:list', 'json').catch(() => null)) || {};
-  const ban = Object.hasOwn(list.bans || {}, ip) ? list.bans[ip] : null;
-  const banned = Boolean(ban && Date.parse(ban.until) > now);
+  const live = (b) => Boolean(b && Date.parse(b.until) > now);
+  let ban = Object.hasOwn(list.bans || {}, ip) ? list.bans[ip] : null;
   let appeal = Object.hasOwn(list.appeals || {}, ip) ? list.appeals[ip] : null;
+  if (ip && !live(ban)) {
+    // The whole network may be blocked. Nobody at home answers an appeal for one of its addresses.
+    const net = Object.keys(list.bans || {}).find((n) => n.includes('/') && live(list.bans[n]) && inNetwork(ip, n));
+    if (net) { ban = list.bans[net]; appeal = { state: 'kept', why: 'network' }; }
+  }
+  const banned = live(ban);
   if (!appeal && banned && await kv.get('ban:appeal:' + ip)) appeal = { state: 'checking' };
   return {
     ip, banned,
@@ -291,17 +373,9 @@ async function handleRequest(req, env) {
   if (isRootHost) {
     // ── Admin auth endpoint ─────────────────────────────
     if (url.pathname === '/api/bf/admin/login' && req.method === 'POST') {
-      const rateErr = checkRateLimit('admin-login');
-      if (rateErr) return rateErr;
-      try {
-        const body = await req.json();
-        if (env.ADMIN_PASSWORD && body.password === env.ADMIN_PASSWORD) {
-          return json({ success: true, token: env.ADMIN_PASSWORD });
-        }
-        return json({ error: 'invalid-password' }, 401);
-      } catch (e) {
-        return json({ error: 'bad-request' }, 400);
-      }
+      const body = await req.json().catch(() => null);
+      if (!body) return json({ error: 'bad-request' }, 400);
+      return (await checkPassword(req, env, body.password)) || json({ success: true, token: env.ADMIN_PASSWORD });
     }
 
     // ── API routes (require auth) ───────────────────────
@@ -316,25 +390,33 @@ async function handleRequest(req, env) {
     const isAdminRoute = adminPaths.some(p => url.pathname.startsWith(p));
 
     if (isAdminRoute) {
-      const authErr = checkAdminAuth(req, env);
+      const authErr = await checkPassword(req, env, getSecret(req));
       if (authErr) return authErr;
       const rateErr = checkRateLimit('admin-api');
       if (rateErr) return rateErr;
 
       const body = await req.json().catch(() => ({}));
-      const state = await getState(kv);
+      let state, notes;
+      try {
+        if (url.pathname.startsWith('/api/bf/incidents/')) notes = await getNotes(kv, 0);
+        else state = await getState(kv, 0);
+      } catch (e) {
+        return tryLater(); // writing now would put a nearly empty record over the full one
+      }
       const now = new Date().toISOString();
+      const hours = Number(body.durationHours) > 0 ? Math.min(Number(body.durationHours), 168) : 0;
+      const endIn = (h) => new Date(Date.now() + h * 3600000).toISOString();
 
       if (url.pathname === '/api/bf/maintenance/toggle') {
         if (body.enabled === undefined) return json({ error: 'enabled-required' }, 400);
-        state.enabled = body.enabled;
-        state.activatedAt = now;
+        // A save during maintenance keeps the time it started.
+        if (!body.enabled || !state.enabled || HOMELAB_BY.includes(state.activatedBy)) state.activatedAt = now;
+        state.enabled = Boolean(body.enabled);
         state.activatedBy = body.activatedBy || 'admin';
         if (!body.enabled) {
           state.estimatedRestore = null;
-        } else if (!state.estimatedRestore || new Date(state.estimatedRestore) < new Date()) {
-          const hours = body.durationHours || 2;
-          state.estimatedRestore = new Date(Date.now() + hours * 3600000).toISOString();
+        } else if (hours || !(Date.parse(state.estimatedRestore) > Date.now())) {
+          state.estimatedRestore = endIn(hours || 2);
         }
         if (body.message !== undefined) state.message = body.message;
         if (body.targetServices) {
@@ -347,15 +429,12 @@ async function handleRequest(req, env) {
 
       if (url.pathname === '/api/bf/maintenance/message') {
         if (body.message !== undefined) state.message = body.message;
-        if (body.durationHours && body.durationHours > 0) {
-          state.estimatedRestore = new Date(Date.now() + body.durationHours * 3600000).toISOString();
-        }
+        if (hours && state.enabled) state.estimatedRestore = endIn(hours);
         await putState(kv, state);
         return json({ success: true });
       }
 
       if (url.pathname === '/api/bf/incidents/save') {
-        const notes = await getNotes(kv);
         const clean = cleanNote(body);
         if (!clean) return json({ error: 'title-required' }, 400);
         const i = notes.findIndex((n) => n.id === clean.id);
@@ -366,7 +445,6 @@ async function handleRequest(req, env) {
       }
 
       if (url.pathname === '/api/bf/incidents/delete') {
-        const notes = await getNotes(kv);
         const left = notes.filter((n) => n.id !== String(body.id || ''));
         if (left.length === notes.length) return json({ error: 'not-found' }, 404);
         await kv.put(NOTES_KEY, JSON.stringify(left));
@@ -385,11 +463,13 @@ async function handleRequest(req, env) {
 
     // ── Public status endpoint (no auth needed) ─────────
     if (url.pathname === '/api/bf/maintenance/status') {
-      const state = effectiveState(await getState(kv));
+      // Not readable is not "off": the front door at home would take its pages down.
+      // The panel sends the password and sees its own change at once.
+      let state;
+      try { state = effectiveState(await getState(kv, getSecret(req) ? 0 : STATE_MS)); } catch (e) { return tryLater(); }
       // The weekly maintenance window, written by the homelab
       // (homelab-config cloudflare/bytefort_maint_sync.py).
-      let schedule = null;
-      try { schedule = await kv.get('maintenance:schedule', 'json'); } catch (e) {}
+      const schedule = await readKv(kv, 'maintenance:schedule', SCHEDULE_MS).catch(() => null);
       return json({
         scheduled: state.activatedBy === 'homelab-maint',
         schedule: schedule,
@@ -423,27 +503,24 @@ async function handleRequest(req, env) {
     if (url.pathname === '/api/bf/deploys' || url.pathname === '/api/bf/deploys/detail') {
       const detail = url.pathname.endsWith('/detail');
       if (detail) {
-        if (!env.ADMIN_PASSWORD || getSecret(req) !== env.ADMIN_PASSWORD) {
-          const rateErr = checkRateLimit('deploys-detail-fail');
-          if (rateErr) return rateErr;
-          return json({ error: 'invalid-password' }, 401);
-        }
+        const authErr = await checkPassword(req, env, getSecret(req));
+        if (authErr) return authErr;
       }
       // Since 2026-12-15 both views live in one key, `deploy` = {public, detail}, so each
       // snapshot is one KV write instead of two (free plan: 1,000 writes a day for the
       // whole account). The old two keys are still read until the homelab writes `deploy`.
       let snap = null;
-      try {
-        const both = await kv.get('deploy', 'json');
-        if (both && typeof both === 'object') snap = (detail ? both.detail : both.public) || null;
-        if (!snap) snap = await kv.get(detail ? 'deploy:detail' : 'deploy:public', 'json');
-      } catch (e) {}
       // What the homelab's helpers are working on (homelab-config cloudflare/work_board.py
       // and work_live.py).
       let work = null;
       try {
-        work = workView(await Promise.all(['work:board', 'work:live'].map((k) => kv.get(k, 'json'))), detail);
-      } catch (e) {}
+        const [both, ...lists] = await Promise.all(['deploy', 'work:board', 'work:live'].map((k) => readKv(kv, k, FEED_MS)));
+        if (both && typeof both === 'object') snap = (detail ? both.detail : both.public) || null;
+        if (!snap) snap = await readKv(kv, detail ? 'deploy:detail' : 'deploy:public', FEED_MS);
+        work = workView(lists, detail);
+      } catch (e) {
+        return tryLater(); // the page keeps what it has and says how old that is
+      }
       return json(
         { snapshot: snap, work, serverTime: new Date().toISOString(), detail },
         200,
@@ -455,7 +532,9 @@ async function handleRequest(req, env) {
     // Incident notes the owner writes in /admin; automatic incidents and daily
     // history come from the status worker (api.bytefort.xyz/history).
     if (url.pathname === '/api/bf/incidents' && req.method === 'GET') {
-      return json({ notes: await getNotes(kv) }, 200, { 'Cache-Control': 'public, max-age=30', 'Access-Control-Allow-Origin': '*' });
+      let notes;
+      try { notes = await getNotes(kv, getSecret(req) ? 0 : FEED_MS); } catch (e) { return tryLater(); }
+      return json({ notes }, 200, { 'Cache-Control': 'public, max-age=30', 'Access-Control-Allow-Origin': '*' });
     }
     if (url.pathname === '/status/feed.json' || url.pathname === '/status/feed.atom') {
       const items = await feedItems(kv);
@@ -518,13 +597,14 @@ async function handleRequest(req, env) {
     // ── Full maintenance takes over the whole dashboard ──
     // Partial maintenance (specific services only) leaves the dashboard live —
     // index.html's own status poll shows a lighter in-page notice instead.
-    const state = effectiveState(await getState(kv));
+    const state = effectiveState(await getState(kv, STATE_MS).catch(noMaintenance));
     if (state.enabled && state.targetServices !== 'partial') {
       try {
         const res = await fetchAsset(env, req, '/maintenance/index.html');
         if (res.ok) {
           const modified = new Response(res.body, res);
-          modified.headers.set('Cache-Control', 'public, max-age=60');
+          // Kept by the browser, this page would send the visitor to itself when maintenance ends.
+          modified.headers.set('Cache-Control', 'no-store');
           return modified;
         }
       } catch (e) {}
@@ -538,7 +618,7 @@ async function handleRequest(req, env) {
         '.c{max-width:480px;text-align:center;background:#fffdf8;border:2px solid #17150f;border-radius:20px;box-shadow:8px 8px 0 #ff5b14;padding:28px}h1{margin:0 0 10px;font-size:2rem;letter-spacing:-.03em}p{margin:0;color:#3d392f;line-height:1.5}</style></head>' +
         '<body><div class="c"><h1>The rack is on the workbench</h1><p>' +
         esc(state.message || 'Everything comes back on its own. Try again in a few minutes.') + '</p></div></body></html>',
-        { status: 200, headers: { 'Content-Type': 'text/html' } }
+        { status: 200, headers: { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' } }
       );
     }
 
@@ -563,7 +643,7 @@ async function handleRequest(req, env) {
   // letting visitors hit a dead/unreachable origin.
   const svcKey = SUBDOMAIN_SERVICE_MAP[subdomainOf(url.hostname)];
   if (svcKey) {
-    const state = effectiveState(await getState(kv));
+    const state = effectiveState(await getState(kv, STATE_MS).catch(noMaintenance));
     const gated = state.enabled &&
       (state.targetServices !== 'partial' || state.affectedServices.includes(svcKey));
     if (gated) {
