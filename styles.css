@@ -252,7 +252,7 @@ h1 { font-weight: 800; font-size: clamp(2.6rem, 6.4vw, 4.9rem); line-height: .98
 .foot-in { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; justify-content: space-between; }
 .foot-word { font-weight: 800; font-size: 1.4rem; letter-spacing: -.03em; }
 .foot-word span { color: var(--orange); }
-.foot nav { display: flex; gap: 18px; font-weight: 600; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-weight: 600; }
 .foot-meta { font-family: var(--mono); font-size: .8rem; color: var(--muted); }
 
 /* Full-screen maintenance (explicit offsets, no backdrop-filter) */
@@ -520,11 +520,12 @@ p { text-wrap: pretty; }
 .r3-s::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 calc(10px * var(--glow) + 2px) currentColor; }
 .r3-s.ok { color: #7dffad; } .r3-s.wait { color: #ffd166; } .r3-s.bad { color: #ff6b7d; }
 .r3-m { color: #d4cdbd; }
-.r3-hint { position: absolute; left: 56px; top: 30px; margin: 0; white-space: nowrap; font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); transition: opacity .8s; pointer-events: none; }
+.r3-hint { position: absolute; left: 56px; right: 0; top: 30px; margin: 0; font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); transition: opacity .8s; pointer-events: none; }
 .r3-hint.gone { opacity: 0; }
 .unit.ping { outline: 3px solid var(--orange); outline-offset: 3px; transition: outline-color 1.4s; }
 @media (max-width: 900px) {
   .is-3d .r3-stage, .want3d .hero-rack:not(.is-3d)::before { height: clamp(420px, 62vh, 560px); margin: -10px -12px 0; }
+  .r3-hint { left: 24px; right: 24px; letter-spacing: .04em; }
 }
 
 /* ── Scheduled maintenance banner (planned.js), every page ── */

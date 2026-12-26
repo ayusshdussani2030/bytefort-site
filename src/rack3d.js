@@ -29,12 +29,12 @@ const PX = 2600;
 const LIGHT = 0.42;                        // texture pixels per metre
 const C = { ink: '#17150f', paper: '#f3efe6', orange: '#ff5b14', green: '#22c55e', amber: '#f5b800', red: '#ff3b52' };
 
-// Where each service usually runs. VMs move between pve and pve2;
-// anything not listed fills the next free bay. A service listed under two hosts runs
+// Where each service usually runs, by its name in the status API. VMs move between pve and
+// pve2; anything not listed fills the next free bay. A service listed under two hosts runs
 // twice (Authentik: one server per node, either can sign you in) and gets a caddy in each.
 const HOME = {
-  pve: ['Authentik', 'Vaultwarden', 'NetBird', 'Jellyfin', 'Jellyseerr', 'Ripper', 'Home Assistant', 'Frigate'],
-  pve2: ['Authentik', 'Checkmk', 'Grafana', 'NetBox', 'Speed Test', 'n8n'],
+  pve: ['Authentik', 'Vaultwarden', 'Netbird', 'Ripper', 'Home Assistant', 'Frigate'],
+  pve2: ['Authentik', 'Jellyfin', 'Jellyseerr', 'Grafana', 'NetBox', 'Speed Test', 'n8n'],
   truenas: ['code-server'],
 };
 
@@ -57,7 +57,7 @@ const DEVICES = {
   enterasys: { k: 'switch · 48 × 1G', name: 'Enterasys B5', m: 'The standby path. Every server, the router and the management switch have a quiet second link here, so the rack keeps running if the Dell dies.' },
   dell: { k: 'core switch · 24 × 10G', name: 'Dell PC8024F', m: '10G to both Proxmox nodes, TrueNAS and the router. Spanning-tree root for the whole house.' },
   opnsense: { k: 'router · firewall', name: 'OPNsense', m: 'Two ISPs with automatic failover. Every request from the internet comes in through here.' },
-  pdu: { k: 'power · PDU', name: 'Power', m: 'About 430 W at the wall for the whole rack, around the clock.' },
+  pdu: { k: 'power · PDU', name: 'Power', m: 'About 430 W at the wall for the two Proxmox nodes, around the clock.' },
 };
 
 // ── Canvas texture helpers (drawing in metres) ───────────────────────────
