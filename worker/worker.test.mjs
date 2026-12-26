@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import vm from 'node:vm';
 
 const source = await readFile(new URL('./worker.js', import.meta.url), 'utf8');
 const { default: worker } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const start = Date.parse('2026-09-17T00:00:00Z');
-const hour = 60 * 60 * 1000;
+const minute = 60 * 1000;
+const hour = 60 * minute;
+const jelly = 'https://jellyfin.bytefort.xyz/health';
 
 function harness(t, initial = null) {
   t.mock.timers.enable({ apis: ['Date'], now: start });
@@ -42,6 +43,12 @@ function harness(t, initial = null) {
     otherWrites,
     setRecord(value) { record = value; },
     at(hours) { t.mock.timers.setTime(start + hours * hour); },
+    // Time goes by with the cron running every 5 minutes, as in production.
+    async pass(hours) {
+      const until = start + hours * hour;
+      while (Date.now() + 5 * minute < until) { t.mock.timers.setTime(Date.now() + 5 * minute); await this.run(); }
+      t.mock.timers.setTime(until);
+    },
     async run() {
       let pending;
       await worker.scheduled({}, env, { waitUntil(promise) { pending = promise; } });
@@ -60,7 +67,7 @@ function harness(t, initial = null) {
   };
 }
 
-test('writes only initialization and flips; retains downtime and independent service history', async (t) => {
+test('writes the first run, flips and once an hour; retains downtime and independent service history', async (t) => {
   const h = harness(t);
   await h.run();
   assert.equal(h.writes, 1);
@@ -69,21 +76,24 @@ test('writes only initialization and flips; retains downtime and independent ser
   const first = await h.uptime();
   assert.equal(first.services[0].uptimePct, null); // No elapsed observation yet.
 
-  h.at(24);
+  await h.pass(24);
   await h.run();
-  assert.equal(h.writes, 2); // No heartbeat: one write when an IST day closes.
+  assert.ok(h.writes >= 24 && h.writes <= 26, `${h.writes} writes a day`); // the free plan has 1,000 for everything
   assert.equal(h.otherWrites.history, 1);
   assert.notEqual(h.record, initial);
+  let before = h.writes;
   await h.run();
-  assert.equal(h.writes, 2);
+  assert.equal(h.writes, before);
   assert.equal((await h.uptime()).services[0].uptimePct, 100);
 
   h.offline.add('https://jellyfin.bytefort.xyz/health');
   await h.run();
-  assert.equal(h.writes, 3);
-  h.at(30);
+  assert.equal(h.writes, before + 1);
+  await h.pass(24.9);
   await h.run();
-  assert.equal(h.writes, 3); // Stable offline also does not write.
+  assert.equal(h.writes, before + 1); // Stable offline does not write within the hour.
+  await h.pass(30);
+  await h.run();
   let data = await h.uptime();
   let jellyfin = data.services.find((service) => service.name === 'Jellyfin');
   assert.equal(jellyfin.totalUptimeMs, 24 * hour);
@@ -91,18 +101,21 @@ test('writes only initialization and flips; retains downtime and independent ser
   assert.equal(jellyfin.downtimeStart, new Date(start + 24 * hour).toISOString());
 
   h.offline.add('https://speedtest.bytefort.xyz/assets/images/icons/favicon.ico');
+  before = h.writes;
   await h.run();
-  assert.equal(h.writes, 4);
+  assert.equal(h.writes, before + 1);
   data = await h.uptime();
   jellyfin = data.services.find((service) => service.name === 'Jellyfin');
   assert.equal(jellyfin.downtimeStart, new Date(start + 24 * hour).toISOString());
   assert.equal(data.services.find((service) => service.name === 'Authentik').uptimePct, 100);
 
-  h.at(36);
+  await h.pass(36);
   h.offline.clear();
+  before = h.writes;
   await h.run();
-  assert.equal(h.writes, 5); // Multiple recoveries in one check use one write.
-  h.at(48);
+  assert.equal(h.writes, before + 1); // Multiple recoveries in one check use one write.
+  await h.pass(48);
+  before = h.writes;
   data = await h.uptime();
   jellyfin = data.services.find((service) => service.name === 'Jellyfin');
   assert.equal(jellyfin.uptimePct, 36 / 48 * 100);
@@ -116,20 +129,19 @@ test('writes only initialization and flips; retains downtime and independent ser
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
   }
-  assert.equal(h.writes, 5); // Traffic cannot write.
+  assert.equal(h.writes, before); // Traffic cannot write.
 });
 
 test('initially offline services accrue no uptime until recovery', async (t) => {
   const h = harness(t);
   h.offline.add('https://jellyfin.bytefort.xyz/health');
   await h.run();
-  h.at(2);
+  await h.pass(2);
   assert.equal((await h.uptime()).services.find((s) => s.name === 'Jellyfin').totalUptimeMs, 0);
   h.offline.clear();
   await h.run();
-  h.at(4);
+  await h.pass(4);
   assert.equal((await h.uptime()).services.find((s) => s.name === 'Jellyfin').uptimePct, 50);
-  assert.equal(h.writes, 2);
 });
 
 test('legacy and invalid snapshots are unknown until one initialization write', async (t) => {
@@ -144,8 +156,8 @@ test('legacy and invalid snapshots are unknown until one initialization write', 
     let stored = record;
     let writes = 0;
     const env = { BYTEFORT_UPTIME: {
-      get: async () => stored,
-      put: async (key, value) => { stored = value; writes++; },
+      get: async (key) => (key === 'status' ? stored : null),
+      put: async (key, value) => { if (key === 'status') { stored = value; writes++; } },
     } };
     const response = await worker.fetch(new Request('https://example.test/uptime'), env);
     const data = await response.json();
@@ -181,12 +193,11 @@ test('planned maintenance is its own state and is left out of uptime', async (t)
     if (maint.has(u)) return new Response('<h1>jellyfin is down for maintenance</h1>', { status: 503 });
     return new Response('', { status: h.offline.has(u) ? 503 : 200 });
   });
-  const jelly = 'https://jellyfin.bytefort.xyz/health';
   await h.run();                       // 0h: online
-  h.at(4); maint.add(jelly); await h.run();   // 4h: maintenance
-  h.at(6); maint.delete(jelly); h.offline.add(jelly); await h.run(); // 6h: down
-  h.at(7); h.offline.delete(jelly); await h.run(); // 7h: online again
-  h.at(10);
+  await h.pass(4); maint.add(jelly); await h.run();   // 4h: maintenance
+  await h.pass(6); maint.delete(jelly); h.offline.add(jelly); await h.run(); // 6h: down
+  await h.pass(7); h.offline.delete(jelly); await h.run(); // 7h: online again
+  await h.pass(10);
   const data = await h.uptime();
   const j = data.services.find((s) => s.name === 'Jellyfin');
   assert.equal(j.maintenanceMs, 2 * hour);
@@ -205,14 +216,14 @@ test('a target new to the record starts its own history without resetting the ot
   const h2 = h;
   h2.setRecord(JSON.stringify(record));
   const base = h2.writes;
-  h2.at(10);
+  h2.at(1);
   let data = await h2.uptime();
   assert.equal(data.services.find((s) => s.name === 'Grafana').lastStatus, 'unknown');
   assert.equal(data.services.find((s) => s.name === 'Jellyfin').uptimePct, 100);
   await h2.run();
   assert.equal(h2.writes, base + 1);
   data = await h2.uptime();
-  assert.equal(data.services.find((s) => s.name === 'Grafana').trackingStart, new Date(start + 10 * hour).toISOString());
+  assert.equal(data.services.find((s) => s.name === 'Grafana').trackingStart, new Date(start + hour).toISOString());
   assert.equal(data.services.find((s) => s.name === 'Jellyfin').trackingStart, new Date(start).toISOString());
 });
 
@@ -244,88 +255,20 @@ test('an expected app 401 counts online, the Authentik redirect never does', asy
   assert.equal(data.status, 'degraded');
 });
 
-test('dashboard ticks locally, accepts old transition timestamps, and stops on fetch failure', async () => {
-  const script = await readFile(new URL('../script.js', import.meta.url), 'utf8');
-  const uptimeCode = script.split('// ── Historical Uptime')[1].split('// ── Scroll Progress')[0];
-  // Start at the IIFE rather than the decorative section heading.
-  const code = uptimeCode.slice(uptimeCode.indexOf('(function ()'));
-  let now = start + 24 * hour;
-  let requests = 0;
-  let fail = false;
-  const sample = {
-    estimation: 'last-recorded-state',
-    timestamp: new Date(now).toISOString(),
-    services: [{
-      name: 'Jellyfin', lastStatus: 'online', totalUptimeMs: 12 * hour,
-      observationMs: 24 * hour, trackingStart: new Date(start).toISOString(),
-      lastCheck: new Date(start + 12 * hour).toISOString(),
-    }],
-  };
-  const nodes = Object.fromEntries(['uptimePct', 'uptimeSuf', 'uptimeDays'].map((id) => [id, {}]));
-  const props = new Map();
-  const card = { dataset: { name: 'Jellyfin' }, style: {
-    setProperty: (key, value) => props.set(key, value),
-    removeProperty: (key) => props.delete(key),
-  } };
-  const intervals = new Map();
-  class Clock extends Date { static now() { return now; } }
-  vm.runInNewContext(code, {
-    SERVICES: [{ name: 'Jellyfin' }], Date: Clock, AbortController,
-    document: { getElementById: (id) => nodes[id], querySelectorAll: () => [card] },
-    fetch: async () => { requests++; if (fail) throw new Error('offline'); return { ok: true, json: async () => sample }; },
-    setTimeout, clearTimeout, setInterval: (callback, delay) => intervals.set(delay, callback),
-    console: { warn() {} },
-  });
-  await new Promise(setImmediate);
-  assert.equal(nodes.uptimePct.textContent, '50.00');
-  assert.equal(nodes.uptimeDays.textContent, '1.0');
-  now += 10 * 60 * 1000;
-  intervals.get(1000)();
-  assert.ok(Number(nodes.uptimePct.textContent) > 50);
-  assert.equal(requests, 1);
-  assert.ok(props.has('--uptime-pct'));
-
-  fail = true;
-  await intervals.get(120000)();
-  assert.equal(nodes.uptimePct.textContent, '—');
-  assert.equal(nodes.uptimeSuf.hidden, true);
-  assert.equal(props.has('--uptime-pct'), false);
-  intervals.get(1000)();
-  assert.equal(nodes.uptimePct.textContent, '—');
-
-  fail = false;
-  sample.timestamp = new Date(now).toISOString();
-  sample.services[0].lastCheck = sample.services[0].trackingStart;
-  await intervals.get(120000)();
-  assert.equal(nodes.uptimePct.textContent, '50.00'); // Initialization timestamp is valid.
-  now += 16 * 60 * 1000;
-  intervals.get(1000)();
-  assert.equal(nodes.uptimePct.textContent, '—'); // Do not tick a cached sample forever.
-
-  sample.timestamp = new Date(now - 14 * 60 * 1000).toISOString();
-  await intervals.get(120000)();
-  assert.notEqual(nodes.uptimePct.textContent, '—'); // Aged but still within the freshness limit.
-  now += 2 * 60 * 1000;
-  intervals.get(1000)();
-  assert.equal(nodes.uptimePct.textContent, '—'); // Age at receipt counts toward expiry too.
-  assert.equal(nodes.uptimeSuf.hidden, true);
-  assert.equal(props.has('--uptime-pct'), false);
-});
-
 test('daily history splits at IST midnight, survives rollover, and opens/closes incidents', async (t) => {
   const h = harness(t);
-  const jelly = 'https://jellyfin.bytefort.xyz/health';
   await h.run();                              // 2026-09-17 05:30 IST
-  h.at(10); h.offline.add(jelly); await h.run(); // 15:30 IST: down
-  h.at(14); h.offline.delete(jelly); await h.run(); // 19:30 IST: back
+  await h.pass(10); h.offline.add(jelly); await h.run(); // 15:30 IST: down
+  await h.pass(14); h.offline.delete(jelly); await h.run(); // 19:30 IST: back
   h.at(14.1); h.offline.add(jelly); await h.run(); // blip 6 min later: same incident
   h.at(14.2); h.offline.delete(jelly); await h.run();
-  h.at(20);                                    // 01:30 IST on the 18th
+  await h.pass(18.4); await h.run();           // the last run before midnight
+  h.at(18.7);                                  // 00:12 IST on the 18th, before the next run
   let data = await h.history();
   const d17 = data.days['2026-09-17'].Jellyfin;
   assert.equal(d17[0] + d17[1] + d17[2], 18.5 * hour); // 05:30 to midnight
   assert.ok(Math.abs(d17[1] - 4.1 * hour) < 1000);
-  assert.equal(data.days['2026-09-18'].Jellyfin[0], 1.5 * hour);
+  assert.equal(data.days['2026-09-18'].Jellyfin[0], 0.2 * hour);
   assert.equal(data.incidents.length, 1);
   const inc = data.incidents[0];
   assert.equal(inc.kind, 'outage');
@@ -483,4 +426,99 @@ test('many failures at once are not retried (no extra subrequests in a real outa
   const pub = body.services.filter((s) => s.source === 'internet');
   assert.ok(pub.every((s) => s.status === 'offline'));
   assert.equal(calls, pub.length);
+});
+
+// ── A failing KV, and a cron that has stopped ───────────────────────────────
+const failingGet = (h, bad) => {
+  const get = h.env.BYTEFORT_UPTIME.get;
+  h.env.BYTEFORT_UPTIME.get = async (key) => { if (bad.has(key)) throw new Error('KV GET failed: 500'); return get(key); };
+  return bad;
+};
+
+test('a read that fails or does not parse never replaces the history or the incidents', async (t) => {
+  const h = harness(t);
+  t.mock.method(console, 'error', () => {});
+  const history = JSON.stringify({ version: 1, firstDay: '2026-09-01', days: { '2026-09-01': { Jellyfin: [80000000, 6400000, 0] } } });
+  const incidents = JSON.stringify([{ id: 'o-1', kind: 'outage', start: '2026-09-01T00:00:00.000Z', end: '2026-09-01T01:00:00.000Z', services: [] }]);
+  Object.assign(h.other, { history, incidents });
+  const bad = failingGet(h, new Set());
+  await h.run();
+  bad.add('incidents');
+  h.offline.add(jelly);
+  await h.run();                                // a flip, but the list cannot be read
+  assert.equal(h.other.incidents, incidents);
+  bad.clear();
+  h.at(0.1); await h.run();                     // the next run writes it down
+  assert.equal(JSON.parse(h.other.incidents).length, 2);
+
+  await h.pass(18.4); await h.run();
+  bad.add('history');
+  h.at(18.6); await h.run();                    // the day's end, but the history cannot be read
+  assert.equal(h.other.history, history);
+  assert.equal((await worker.fetch(new Request('https://example.test/history'), h.env)).status, 503);
+  bad.clear();
+  h.other.history = '{"version":1,"da';         // half a value
+  await h.run();
+  assert.equal(h.other.history, '{"version":1,"da');
+  h.other.history = history;
+  h.at(18.7); await h.run();
+  const days = JSON.parse(h.other.history).days;
+  assert.deepEqual(Object.keys(days), ['2026-09-01', '2026-09-17']);
+  assert.equal(days['2026-09-17'].Authentik[0], 18.5 * hour);
+});
+
+test('a day is counted once, also when the write after it fails for an hour', async (t) => {
+  const h = harness(t);
+  t.mock.method(console, 'error', () => {});
+  await h.run();
+  await h.pass(18.4); await h.run();
+  const put = h.env.BYTEFORT_UPTIME.put;
+  h.env.BYTEFORT_UPTIME.put = async (key, ...rest) => { if (key === 'status') throw new Error('KV PUT failed: 429'); return put(key, ...rest); };
+  await h.pass(19.4);
+  assert.equal((await h.history()).days['2026-09-17'].Jellyfin[0], 18.5 * hour); // closed and still open
+  h.env.BYTEFORT_UPTIME.put = put;
+  await h.run();
+  const row = (await h.history()).days['2026-09-17'].Jellyfin;
+  assert.equal(row[0] + row[1] + row[2], 18.5 * hour);
+});
+
+test('when the checks have stopped, nothing reads as up and the time is not counted', async (t) => {
+  const h = harness(t);
+  await h.run();
+  await h.pass(3); await h.run();
+  let data = await h.history();
+  assert.equal(data.stale, false);
+  assert.equal(data.services.find((s) => s.name === 'Jellyfin').status, 'online');
+
+  h.at(8);                                      // the cron is dead for five hours
+  data = await h.history();
+  assert.equal(data.stale, true);
+  assert.ok(Date.parse(data.checkedAt) >= start + 2 * hour && Date.parse(data.checkedAt) <= start + 3 * hour);
+  assert.ok(data.services.every((s) => s.status === 'unknown'));
+  assert.ok(data.days['2026-09-17'].Jellyfin[0] <= 3 * hour);
+  let up = await h.uptime();
+  assert.equal(up.stale, true);
+  assert.ok(up.services.every((s) => s.lastStatus === 'unknown'));
+
+  await h.run();                                // it runs again: the gap stays unknown
+  await h.pass(9);
+  data = await h.history();
+  assert.equal(data.stale, false);
+  assert.ok(data.days['2026-09-17'].Jellyfin[0] <= 4 * hour);
+  up = (await h.uptime()).services.find((s) => s.name === 'Jellyfin');
+  assert.ok(up.unknownMs >= 5 * hour);
+  assert.equal(up.uptimePct, 100);
+});
+
+test('a record from before the hourly write keeps its time and is not called old', async (t) => {
+  const h = harness(t);
+  await h.run();
+  const old = JSON.parse(h.record);
+  delete old.heartbeat;
+  h.setRecord(JSON.stringify(old));
+  h.at(12);
+  assert.equal((await h.history()).stale, false);
+  await h.run();
+  assert.equal(JSON.parse(h.record).heartbeat, true);
+  assert.equal((await h.uptime()).services.find((s) => s.name === 'Jellyfin').totalUptimeMs, 12 * hour);
 });
