@@ -70,11 +70,11 @@ legend{font-weight:800;font-size:1.25rem;letter-spacing:-.02em;padding:0;margin-
 .steps li.done::before{background:#22c55e;color:#17150f}
 .err{color:var(--ink);border-left:4px solid #ff5b14;padding-left:10px}
 .arm{transform-box:view-box;transform-origin:78px 92px;transition:transform .9s cubic-bezier(.3,1.3,.5,1)}
-[data-view="lifted"] .arm,[data-view="clear"] .arm{transform:rotate(72deg)}
-.lamp{fill:#ff5b14}[data-view="checking"] .lamp{fill:#f5b800}[data-view="lifted"] .lamp,[data-view="clear"] .lamp{fill:#22c55e}
+[data-view="lifted"] .arm,[data-view="ended"] .arm,[data-view="clear"] .arm{transform:rotate(72deg)}
+.lamp{fill:#ff5b14}[data-view="checking"] .lamp{fill:#f5b800}[data-view="lifted"] .lamp,[data-view="ended"] .lamp,[data-view="clear"] .lamp{fill:#22c55e}
 .lens{opacity:0}[data-view="checking"] .lens{opacity:1;animation:look 2.6s ease-in-out infinite}
 @keyframes look{50%{transform:translate(-12px,8px)}}
-.smile{d:path("M176 73h16")}[data-view="lifted"] .smile,[data-view="clear"] .smile{d:path("M175 71q9 8 18 0")}
+.smile{d:path("M176 73h16")}[data-view="lifted"] .smile,[data-view="ended"] .smile,[data-view="clear"] .smile{d:path("M175 71q9 8 18 0")}
 @media(max-width:480px){.pick{grid-template-columns:1fr}.plate li{grid-template-columns:86px 1fr}.card{padding:20px 18px}h1{font-size:1.95rem}.row .btn{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.arm{transition:none}}
 </style></head><body>
@@ -114,7 +114,7 @@ var from=(new URLSearchParams(location.search).get('from')||'').toLowerCase();
 if(!/^([a-z0-9-]{1,40}\.)?bytefort\.xyz$/.test(from))from='';
 var KIND={login:'Too many wrong sign-ins in a short time.',scan:'Many requests for pages that do not exist.',crawl:'Pages were opened much faster than a person would.',attack:'Requests that look like a search for security holes.',manual:'Blocked by hand.',other:'Traffic that looked automated.'};
 var KEPT={attack:'The log shows requests that look for security holes, so the block stays.',repeat:'This address was unblocked a short time ago and it happened again, so the block stays.',many:'It happened too many times, so the block stays.',manual:'This address was blocked by hand, so an appeal does not change it.',network:'The whole network this address belongs to is blocked, so an appeal does not change it.',busy:'Too many blocks were lifted in the last hour, so this one stays for now.',unsure:'The log was not clear enough to lift the block safely.'};
-var state=null,sent=0,until=0,timer=0,view='';
+var state=null,sent=0,until=0,timer=0,view='',wasBanned=false,free=0;
 function title(a,b,c){var h=$('title');h.textContent=a;var s=document.createElement('span');s.textContent=b;h.appendChild(s);h.appendChild(document.createTextNode(c||''))}
 function left(){
   var ms=until-Date.now();if(!until)return;
@@ -130,9 +130,9 @@ function show(v){
   $('ip').textContent=s.ip||'';until=s.until?Date.parse(s.until)||0:0;
   $('why').textContent=KIND[s.kind]||'';$('whyRow').hidden=!KIND[s.kind];$('endRow').hidden=!until;left();
   $('facts').hidden=!(v==='blocked'||v==='checking'||v==='kept'||(v==='pending'&&s.ip));
-  $('form').hidden=v!=='blocked';$('steps').hidden=v!=='checking';$('go').hidden=!(v==='lifted'||v==='clear');
-  $('open').href='https://'+(v==='lifted'&&from?from:'bytefort.xyz')+'/';
-  $('open').textContent=v==='lifted'&&from?'Open '+from:'Go to bytefort.xyz';
+  $('form').hidden=v!=='blocked';$('steps').hidden=v!=='checking';$('go').hidden=!(v==='lifted'||v==='ended'||v==='clear');
+  $('open').href='https://'+(v!=='clear'&&from?from:'bytefort.xyz')+'/';
+  $('open').textContent=v!=='clear'&&from?'Open '+from:'Go to bytefort.xyz';
   if(!changed)return;
   $('err').hidden=true;
   if(v==='blocked'){$('tag').textContent='403 · address blocked';title('The door guard ','stopped you');$('lead').textContent='It blocks internet addresses whose traffic looks like an attack. Sometimes that catches a real visitor. If that is you, ask it to look again.'}
@@ -140,11 +140,14 @@ function show(v){
   else if(v==='checking'){$('tag').textContent='appeal received';title('Taking ','another look');$('lead').textContent='This page updates by itself.'}
   else if(v==='lifted'){$('tag').textContent='block lifted';title('You\'re ','back in');$('lead').textContent='The door guard checked the log and lifted the block. It can take a minute until every page opens.'}
   else if(v==='kept'){$('tag').textContent='appeal answered';title('The block ','stays');$('lead').textContent=(KEPT[ap.why]||KEPT.unsure)+(until?' It still ends by itself.':'')}
+  else if(v==='ended'){$('tag').textContent='block ended';title('Try the ','door again');$('lead').textContent='This address is not on the list any more. It can take a minute until every page opens.'}
   else if(v==='clear'){$('tag').textContent='all good';title('You\'re ','not blocked');$('lead').textContent='This page is for addresses the door guard has stopped. Yours is fine.'}
 }
+// view:start (tested by maintenance-worker/pages.test.mjs)
 function pickView(){
   var s=state,ap=s.appeal||{};
   if(s.banned){
+    wasBanned=true;free=0;
     if(ap.state==='checking')return'checking';
     if(ap.state==='kept')return'kept';
     // Lifted, but this block is newer than that answer.
@@ -154,9 +157,13 @@ function pickView(){
   }
   if(ap.state==='lifted')return'lifted';
   if(ap.state==='checking')return'checking';
-  return from?'pending':'clear';
+  if(!from)return'clear';
+  // The list can be a minute behind a new block. So the first empty answer does not mean much yet.
+  if(!free)free=Date.now();
+  return wasBanned||ap.state==='kept'||Date.now()-free>=60000?'ended':'pending';
 }
-function next(){clearTimeout(timer);if(view!=='lifted'&&view!=='clear')timer=setTimeout(load,view==='checking'||view==='pending'?15000:60000)}
+// view:end
+function next(){clearTimeout(timer);if(view!=='lifted'&&view!=='ended'&&view!=='clear')timer=setTimeout(load,view==='checking'||view==='pending'?15000:60000)}
 // Cloudflare can answer a background request with its browser check, which only runs on a page load.
 // So load the page again, once a minute at most, and send an appeal that was stopped this way after it.
 function checked(r,reason){

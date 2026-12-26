@@ -216,6 +216,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   let currentState = null;
   let refreshInterval = null;
   let countdownInterval = null;
+  let saveTimeout = null;
+  let durationTyped = false; // the field shows the time left, so it is only sent when it was changed
   const catalog = (window.BF_CATALOG && window.BF_CATALOG.SERVICES) || [];
 
   const $ = (sel) => document.querySelector(sel);
@@ -226,6 +228,24 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     el.textContent = msg;
     el.className = 'toast ' + (ok ? 'ok' : 'err') + ' show';
     setTimeout(() => { el.classList.remove('show'); }, 3000);
+  }
+
+  // ── A change: true when it was saved, else says why not ──
+  async function send(path, body, done, failed) {
+    try {
+      const res = await fetch(API + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-BF-Secret': secret },
+        body: JSON.stringify(body)
+      });
+      if (res.ok) { if (done) toast(done); return true; }
+      if (res.status === 401) { signOut('The password has changed. Sign in again.'); return false; }
+      toast(res.status === 429 ? 'Too many requests, wait a moment'
+        : res.status === 503 ? 'Storage does not answer, nothing was changed. Try again.' : failed, false);
+    } catch (e) {
+      toast('Connection failed', false);
+    }
+    return false;
   }
 
   // ── Login ─────────────────────────────────────────
@@ -250,8 +270,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
         localStorage.setItem(SECRET_KEY, secret);
         showDash();
       } else {
-        $('#loginError').textContent = data.error === 'invalid-password'
-          ? 'Invalid password' : 'Connection failed';
+        $('#loginError').textContent = data.error === 'invalid-password' ? 'Invalid password'
+          : data.error === 'rate-limited' ? 'Too many wrong passwords. Wait five minutes.' : 'Connection failed';
       }
     } catch (e) {
       $('#loginError').textContent = 'Connection failed';
@@ -261,7 +281,9 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   });
 
   // ── Logout ────────────────────────────────────────
-  $('#logoutBtn').addEventListener('click', () => {
+  function signOut(why) {
+    clearTimeout(saveTimeout);
+    $('#loginError').textContent = why || '';
     localStorage.removeItem(SECRET_KEY);
     secret = '';
     clearInterval(refreshInterval);
@@ -269,7 +291,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     $('#loginScreen').style.display = 'flex';
     $('#dash').classList.remove('active');
     $('#passwordInput').value = '';
-  });
+  }
+  $('#logoutBtn').addEventListener('click', () => signOut());
 
   // ── Show dashboard ────────────────────────────────
   async function showDash() {
@@ -290,11 +313,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
       const res = await fetch(API + '/maintenance/status', {
         headers: { 'X-BF-Secret': secret }
       });
-      if (res.status === 401) {
-        toast('Session expired, please login', false);
-        $('#logoutBtn').click();
-        return;
-      }
+      if (!res.ok) throw new Error('HTTP ' + res.status); // not readable is not "off": keep what is shown
       const data = await res.json();
       currentState = data;
       renderState(data, populateForm);
@@ -330,6 +349,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     // periodic background poll — see the comment in showDash().
     if (!populateForm) return;
 
+    durationTyped = false;
     $('#messageInput').value = data.message || '';
     $('#durationInput').value = data.estimatedRestore
       ? Math.max(0.5, Math.round((new Date(data.estimatedRestore).getTime() - Date.now()) / 3600000 * 10) / 10)
@@ -395,9 +415,11 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     const body = {
       enabled: $('#maintToggle').checked,
       message: $('#messageInput').value.trim(),
-      durationHours: parseFloat($('#durationInput').value) || 2,
       activatedBy: 'admin'
     };
+    if (durationTyped || !(currentState && currentState.enabled && currentState.manual)) {
+      body.durationHours = parseFloat($('#durationInput').value) || 2;
+    }
 
     if ($('#targetSelect').value === 'partial') {
       body.targetServices = 'partial';
@@ -424,28 +446,11 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     $('#saveBtn').disabled = true;
     $('#saveBtn').textContent = 'Saving...';
 
-    try {
-      const res = await fetch(API + '/maintenance/toggle', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-BF-Secret': secret
-        },
-        body: JSON.stringify(body)
-      });
-      const data = await res.json();
-      if (res.ok) {
-        toast('Configuration saved');
-        await refresh(true);
-      } else {
-        toast(data.error === 'rate-limited' ? 'Too many requests, wait a moment' : 'Failed to save', false);
-      }
-    } catch (e) {
-      toast('Connection failed', false);
-    } finally {
-      $('#saveBtn').disabled = false;
-      $('#saveBtn').textContent = 'Save';
-    }
+    clearTimeout(saveTimeout); // this save has the message and the duration too
+    const saved = await send('/maintenance/toggle', body, 'Configuration saved', 'Failed to save');
+    if (secret) await refresh(saved);
+    $('#saveBtn').disabled = false;
+    $('#saveBtn').textContent = 'Save';
   }
 
   $('#saveBtn').addEventListener('click', saveState);
@@ -458,28 +463,10 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     $('#saveBtn').textContent = 'Disabling...';
     $('#saveBtn').disabled = true;
 
-    try {
-      const res = await fetch(API + '/maintenance/toggle', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-BF-Secret': secret
-        },
-        body: JSON.stringify({ enabled: false, activatedBy: 'admin' })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        toast('Maintenance disabled');
-        await refresh(true);
-      } else {
-        toast(data.error || 'Failed', false);
-      }
-    } catch (e) {
-      toast('Connection failed', false);
-    } finally {
-      $('#saveBtn').textContent = 'Save';
-      $('#saveBtn').disabled = false;
-    }
+    clearTimeout(saveTimeout);
+    if (await send('/maintenance/toggle', { enabled: false, activatedBy: 'admin' }, 'Maintenance disabled', 'Failed')) await refresh(true);
+    $('#saveBtn').textContent = 'Save';
+    $('#saveBtn').disabled = false;
   });
 
   // ── Partial target toggle ─────────────────────────
@@ -489,25 +476,18 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   });
 
   // ── Auto-save on input ────────────────────────────
-  let saveTimeout = null;
   ['messageInput', 'durationInput'].forEach(id => {
     $(`#${id}`).addEventListener('input', () => {
+      if (id === 'durationInput') durationTyped = true;
       clearTimeout(saveTimeout);
-      saveTimeout = setTimeout(() => {
-        if (secret) {
-          const body = {
-            message: $('#messageInput').value.trim(),
-            durationHours: parseFloat($('#durationInput').value) || 2
-          };
-          fetch(API + '/maintenance/message', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-BF-Secret': secret
-            },
-            body: JSON.stringify(body)
-          }).catch(() => {});
-        }
+      saveTimeout = setTimeout(async () => {
+        if (!secret) return;
+        const body = { message: $('#messageInput').value.trim() };
+        const hours = parseFloat($('#durationInput').value);
+        if (durationTyped && hours > 0) body.durationHours = hours;
+        if (!await send('/maintenance/message', body, '', 'Failed to save') || !body.durationHours) return;
+        if (parseFloat($('#durationInput').value) === hours) durationTyped = false;
+        refresh(false);
       }, 1500);
     });
   });
@@ -570,8 +550,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
       const del = document.createElement('button'); del.type = 'button'; del.className = 'btn ghost small'; del.textContent = 'Delete';
       del.addEventListener('click', async () => {
         if (!confirm('Delete this note from the status page?')) return;
-        const res = await fetch(API + '/incidents/delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BF-Secret': secret }, body: JSON.stringify({ id: n.id }) });
-        if (res.ok) { toast('Note deleted'); loadNotes(); } else toast('Failed to delete', false);
+        if (await send('/incidents/delete', { id: n.id }, 'Note deleted', 'Failed to delete')) loadNotes();
       });
       row.append(t, ed, del);
       list.appendChild(row);
@@ -579,10 +558,11 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   }
   async function loadNotes() {
     try {
-      const res = await fetch(API + '/incidents', { cache: 'no-store' });
+      const res = await fetch(API + '/incidents', { cache: 'no-store', headers: { 'X-BF-Secret': secret } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       notes = Array.isArray(data.notes) ? data.notes : [];
-    } catch (e) { notes = []; }
+    } catch (e) { toast('Could not load the notes', false); return; }
     renderNotes();
   }
   $('#noteForm').addEventListener('submit', async (e) => {
@@ -599,13 +579,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
     };
     if (!body.title) { toast('Give the note a title', false); return; }
     $('#noteSave').disabled = true;
-    try {
-      const res = await fetch(API + '/incidents/save', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BF-Secret': secret }, body: JSON.stringify(body) });
-      const data = await res.json();
-      if (res.ok) { toast('Note posted to /status'); resetNote(); loadNotes(); }
-      else toast(data.error === 'rate-limited' ? 'Too many requests, wait a moment' : 'Failed to save note', false);
-    } catch (err) { toast('Connection failed', false); }
-    finally { $('#noteSave').disabled = false; }
+    if (await send('/incidents/save', body, 'Note posted to /status', 'Failed to save note')) { resetNote(); loadNotes(); }
+    $('#noteSave').disabled = false;
   });
   $('#noteReset').addEventListener('click', resetNote);
   resetNote();
@@ -615,6 +590,9 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   if (saved) {
     secret = saved;
     showDash();
+    // The state above is public, so only this tells whether the stored password is still right.
+    fetch(API + '/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: saved }) })
+      .then((res) => { if (res.status === 401) signOut('The password has changed. Sign in again.'); }, () => {});
   }
 })();
 </script>

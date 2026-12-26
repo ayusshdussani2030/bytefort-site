@@ -73,7 +73,7 @@ h1 span { background: var(--orange); color: #17150f; padding: 0 .12em; border-ra
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
 
 /* dark mode: system setting, or the saved choice (localStorage bf_theme) */
-:root{--k:#17150f;--dot:rgba(23,21,15,.09);--rule:var(--rule);--frame:#17150f;--shade:#17150f}
+:root{--k:#17150f;--dot:rgba(23,21,15,.09);--rule:rgba(23,21,15,.25);--frame:#17150f;--shade:#17150f}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#191712;--hi:#24211a;--ink:#f1ebdd;--soft:#d4cdbd;--muted:#a59e8c;--go:#4ade80;--wait:#f5c542;--dot:rgba(241,235,221,.07);--rule:rgba(241,235,221,.22);--frame:#3a352b;--shade:#000}}
 :root[data-theme="dark"]{--paper:#191712;--hi:#24211a;--ink:#f1ebdd;--soft:#d4cdbd;--muted:#a59e8c;--go:#4ade80;--wait:#f5c542;--dot:rgba(241,235,221,.07);--rule:rgba(241,235,221,.22);--frame:#3a352b;--shade:#000}
 .mode{display:inline-grid;place-items:center;width:32px;height:32px;border:1.5px solid var(--ink);border-radius:9px;background:var(--hi);color:var(--ink);cursor:pointer;padding:0;box-shadow:2px 2px 0 var(--shade)}
@@ -129,10 +129,16 @@ h1 span { background: var(--orange); color: #17150f; padding: 0 .12em; border-ra
     // Maintenance state from the worker, re-checked every 30 s. When it ends, back to the site.
     function check() {
       fetch('/api/bf/maintenance/status', { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (d) {
           $('checked').textContent = istTime(new Date()) + ' IST';
-          if (!d.enabled) { location.replace('/'); return; }
+          if (!d.enabled) {
+            // At most every 10 s: if this page comes back in place of the site, it must not reload non-stop.
+            var gone = 0;
+            try { gone = +sessionStorage.getItem('bf_back') || 0; sessionStorage.setItem('bf_back', Date.now()); } catch (e) {}
+            if (Date.now() - gone > 10000) location.replace('/'); else setTimeout(check, 10000);
+            return;
+          }
           if (d.message) $('msg').textContent = d.message;
           var until = (svc && d.services && d.services[svc]) || d.estimatedRestore;
           endAt = until ? Date.parse(until) : NaN;
