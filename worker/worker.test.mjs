@@ -200,19 +200,19 @@ test('a target new to the record starts its own history without resetting the ot
   const h = harness(t);
   await h.run();
   const record = JSON.parse(h.record);
-  delete record.services.Checkmk;
-  delete record.accounting.Checkmk;
+  delete record.services.Grafana;
+  delete record.accounting.Grafana;
   const h2 = h;
   h2.setRecord(JSON.stringify(record));
   const base = h2.writes;
   h2.at(10);
   let data = await h2.uptime();
-  assert.equal(data.services.find((s) => s.name === 'Checkmk').lastStatus, 'unknown');
+  assert.equal(data.services.find((s) => s.name === 'Grafana').lastStatus, 'unknown');
   assert.equal(data.services.find((s) => s.name === 'Jellyfin').uptimePct, 100);
   await h2.run();
   assert.equal(h2.writes, base + 1);
   data = await h2.uptime();
-  assert.equal(data.services.find((s) => s.name === 'Checkmk').trackingStart, new Date(start + 10 * hour).toISOString());
+  assert.equal(data.services.find((s) => s.name === 'Grafana').trackingStart, new Date(start + 10 * hour).toISOString());
   assert.equal(data.services.find((s) => s.name === 'Jellyfin').trackingStart, new Date(start).toISOString());
 });
 
@@ -222,7 +222,7 @@ test('an expected app 401 counts online, the Authentik redirect never does', asy
     seen.push(url);
     if (url.includes('n8n')) return new Response('<h1>n8n is down for maintenance</h1>', { status: 503 });
     if (url.includes('code.')) return new Response('bad gateway', { status: 503 });
-    if (url.includes('monitoring')) return new Response('', { status: 502 });
+    if (url.includes('grafana')) return new Response('', { status: 502 });
     if (url.includes('frigate')) return new Response('', { status: 401 });
     if (url.includes('wazuh')) return new Response('', { status: 302, headers: { location: 'https://wazuh.bytefort.xyz/outpost.goauthentik.io/start' } });
     if (url.includes('netbox')) return new Response('', { status: 401 });
@@ -237,7 +237,7 @@ test('an expected app 401 counts online, the Authentik redirect never does', asy
   assert.ok(!('expect' in data.services[0]));
   assert.equal(by.n8n, 'maintenance');
   assert.equal(by['code-server'], 'offline');
-  assert.equal(by.Checkmk, 'offline');
+  assert.equal(by.Grafana, 'offline');
   assert.ok(seen.filter((u) => !u.includes('seerr.')).every((u) => /[?&]bf_probe=\d+$/.test(u)), 'every probe is cache-busted');
   assert.ok(seen.includes('https://seerr.bytefort.xyz/api/v1/status'), 'Jellyseerr is probed without a query (its API 400s on one)');
   assert.ok(!('bust' in data.services.find((s) => s.name === 'Jellyseerr')));
