@@ -31,8 +31,8 @@ const TARGETS = [
 ];
 
 // LAN-only services can't be probed from the internet. The homelab checks them
-// from inside every minute (homelab-config cloudflare/inside_probe.py, k3s
-// CronJob bytefort-inside-probe) and writes KV 'inside' = {at, services: {name:
+// from inside every 5 minutes (homelab-config cloudflare/inside_probe.py, job
+// bytefort-inside-probe on the VM jobs) and writes KV 'inside' = {at, services: {name:
 // {status, latency}}}: names, states and timings only. If that feed is older than
 // INSIDE_STALE_MS the services read 'unknown', never 'up'.
 // The last five are not web pages behind Envoy and are probed directly: a DNS query
@@ -77,6 +77,18 @@ function insideResults(stored, now) {
 
 const AUTH_GATE = 'outpost.goauthentik.io';
 const STATUS_KEY = 'status';
+
+// The record is written at least once an hour, so its age says whether the cron still
+// runs: older than STALE_MS means nobody has looked since. Such time is 'unknown' (neither
+// up nor down), while the cron is stopped and also in the books once it runs again.
+const HEARTBEAT_MS = 60 * 60000;
+const STALE_MS = 90 * 60000;
+
+// Records from before 2026-12-26 carry no `heartbeat`: they were only written when a state
+// changed, so their age says nothing.
+function isStale(snapshot, now) {
+  return snapshot.heartbeat === true && now - timestampMs(snapshot.checkedAt) > STALE_MS;
+}
 
 // Envoy's per-service maintenance page (homelab-config guests/101-rsproxy/envoy/bf-maint.py):
 // a 503 whose body says so. Reported as 'maintenance', not as an outage.
@@ -250,22 +262,25 @@ function statusSnapshot(healthData, previous) {
   const now = timestampMs(healthData.timestamp);
   const elapsed = previous ? now - timestampMs(previous.checkedAt) : 0;
   const days = cloneDays(previous?.days);
+  const blind = Boolean(previous) && isStale(previous, now);
   for (const service of healthData.services) {
     const status = STATES.includes(service.status) ? service.status : (service.healthy ? 'online' : 'offline');
     services[service.name] = status;
     const prior = previous?.accounting?.[service.name];
     const priorStatus = prior ? previous.services[service.name] : undefined;
-    if (prior) addSpan(days, service.name, priorStatus, timestampMs(previous.checkedAt), now);
+    const spent = prior && blind ? 'unknown' : priorStatus; // the state the time since then counts as
+    if (prior) addSpan(days, service.name, spent, timestampMs(previous.checkedAt), now);
     accounting[service.name] = {
       trackingStart: prior?.trackingStart || healthData.timestamp,
       statusSince: prior && priorStatus === status ? prior.statusSince : healthData.timestamp,
-      totalUptimeMs: (prior?.totalUptimeMs || 0) + (priorStatus === 'online' ? elapsed : 0),
-      maintenanceMs: (prior?.maintenanceMs || 0) + (priorStatus === 'maintenance' ? elapsed : 0),
-      unknownMs: (prior?.unknownMs || 0) + (priorStatus === 'unknown' ? elapsed : 0),
+      totalUptimeMs: (prior?.totalUptimeMs || 0) + (spent === 'online' ? elapsed : 0),
+      maintenanceMs: (prior?.maintenanceMs || 0) + (spent === 'maintenance' ? elapsed : 0),
+      unknownMs: (prior?.unknownMs || 0) + (spent === 'unknown' ? elapsed : 0),
     };
   }
   return {
     version: SNAPSHOT_VERSION,
+    heartbeat: true,
     checkedAt: healthData.timestamp,
     services,
     accounting,
@@ -309,7 +324,8 @@ async function updateStatusSnapshot(env, healthData) {
   if (rollover) {
     const history = await readJSON(kv, HISTORY_KEY, {});
     history.version = 1;
-    history.days = mergeDays(history.days && typeof history.days === 'object' ? history.days : {}, closed);
+    // Set, not added: if the status write below fails, the next run closes the same day again.
+    history.days = setDays(history.days && typeof history.days === 'object' ? history.days : {}, closed);
     history.firstDay = Object.keys(history.days).sort()[0];
     await kv.put(HISTORY_KEY, JSON.stringify(history));
   }
@@ -322,8 +338,9 @@ async function updateStatusSnapshot(env, healthData) {
     }
   }
 
-  if (flipped || rollover) {
-    // One initialization write, then only status flips and one write a day. No expiration.
+  const due = !previous?.heartbeat || timestampMs(current.checkedAt) - timestampMs(previous.checkedAt) >= HEARTBEAT_MS;
+  if (flipped || rollover || due) {
+    // Status flips, the day's end and once an hour: about 25 writes a day. No expiration.
     await kv.put(STATUS_KEY, JSON.stringify(current));
   }
 }
@@ -381,14 +398,9 @@ function splitClosedDays(days, today) {
   return closed;
 }
 
-function mergeDays(target, source) {
-  for (const [day, rows] of Object.entries(source || {})) {
-    const t = (target[day] ||= {});
-    for (const [name, row] of Object.entries(rows)) {
-      const r = (t[name] ||= [0, 0, 0]);
-      for (let i = 0; i < 3; i++) r[i] += Number(row[i]) || 0;
-    }
-  }
+// Puts the rows of `source` over those of `target`, service by service.
+function setDays(target, source) {
+  for (const [day, rows] of Object.entries(source || {})) target[day] = { ...target[day], ...rows };
   return target;
 }
 
@@ -435,15 +447,15 @@ function updateIncidents(list, previous, current, now) {
   return changed;
 }
 
+// Only a key that is not there gives the fallback. A read that fails, or a value that does
+// not parse, throws: the caller would otherwise write an almost empty value over years of
+// history. The cron then tries again five minutes later.
 async function readJSON(kv, key, fallback) {
-  try {
-    const raw = await kv.get(key);
-    if (!raw) return fallback;
-    const value = JSON.parse(raw);
-    return value && typeof value === 'object' ? value : fallback;
-  } catch (error) {
-    return fallback;
-  }
+  const raw = await kv.get(key);
+  if (!raw) return fallback;
+  const value = JSON.parse(raw);
+  if (!value || typeof value !== 'object') throw new Error(`KV ${key} is not an object`);
+  return value;
 }
 
 async function historyResponse(kv) {
@@ -455,15 +467,8 @@ async function historyResponse(kv) {
     readJSON(kv, BACKFILL_KEY, null),
   ]);
   const valid = validSnapshot(snapshot, now);
-  // Probe-measured days: closed history + the open days + time since the last write.
-  const probe = mergeDays({}, history.days || {});
-  if (valid) {
-    const open = cloneDays(snapshot.days);
-    const from = timestampMs(snapshot.checkedAt);
-    for (const name of Object.keys(snapshot.services)) addSpan(open, name, snapshot.services[name], from, now);
-    mergeDays(probe, open);
-  }
-  // Older days from the homelab's backfill, marked with their source; the probes win.
+  const stale = valid && isStale(snapshot, now);
+  // Older days from the homelab's backfill, marked with their source.
   const days = {};
   const source = (backfill && typeof backfill.source === 'string') ? backfill.source.slice(0, 32) : 'backfill';
   for (const [day, rows] of Object.entries((backfill && backfill.days) || {})) {
@@ -473,19 +478,28 @@ async function historyResponse(kv) {
       (days[day] ||= {})[name] = [Number(row[0]) || 0, Number(row[1]) || 0, Number(row[2]) || 0, source];
     }
   }
-  for (const [day, rows] of Object.entries(probe)) {
-    for (const [name, row] of Object.entries(rows)) (days[day] ||= {})[name] = row.map((v) => Math.round(v));
+  // What the probes measured wins: closed days, then the open ones with the time since the
+  // last write (not when the checks have stopped: nobody knows what happened since).
+  setDays(days, history.days);
+  if (valid) {
+    const open = cloneDays(snapshot.days);
+    if (!stale) for (const name of Object.keys(snapshot.services)) addSpan(open, name, snapshot.services[name], timestampMs(snapshot.checkedAt), now);
+    setDays(days, open);
   }
   const dayList = Object.keys(days).sort();
   const services = ALL_NAMES.map((name) => ({
     name,
     source: SOURCE[name],
-    status: valid && snapshot.services[name] ? snapshot.services[name] : 'unknown',
-    since: valid ? snapshot.accounting?.[name]?.statusSince || null : null,
+    status: valid && !stale && snapshot.services[name] ? snapshot.services[name] : 'unknown',
+    since: valid && !stale ? snapshot.accounting?.[name]?.statusSince || null : null,
     probeSince: valid ? snapshot.accounting?.[name]?.trackingStart || null : null,
   }));
   return {
     generatedAt: new Date(now).toISOString(),
+    // The last check that was written down (at least one an hour). stale: the checks have stopped.
+    checkedAt: valid ? snapshot.checkedAt : null,
+    staleAfterMs: STALE_MS,
+    stale,
     dayZone: '+05:30',
     firstDay: dayList[0] || null,
     probesSince: history.firstDay || (valid ? Object.values(snapshot.accounting).map((a) => a.trackingStart).sort()[0] : null),
@@ -499,11 +513,12 @@ async function historyResponse(kv) {
 function uptimeResponse(snapshot) {
   const now = Date.now();
   const hasSnapshot = validSnapshot(snapshot, now);
+  const stale = hasSnapshot && isStale(snapshot, now);
   const checkedAt = hasSnapshot ? snapshot.checkedAt : null;
   const elapsed = hasSnapshot ? now - timestampMs(checkedAt) : 0;
   const services = ALL_NAMES.map((name) => {
     const accounting = hasSnapshot ? snapshot.accounting[name] || null : null;
-    const status = accounting ? snapshot.services[name] : 'unknown';
+    const status = accounting && !stale ? snapshot.services[name] : 'unknown';
     const online = status === 'online';
     const observationMs = accounting ? now - timestampMs(accounting.trackingStart) : 0;
     // Assume the last recorded state continues; reads never persist elapsed time.
@@ -541,6 +556,7 @@ function uptimeResponse(snapshot) {
   return {
     services,
     timestamp: new Date(now).toISOString(),
+    stale,
     estimation: 'last-recorded-state',
     trackingStartedAt,
     trackingDays: trackingStartedAt ? (now - timestampMs(trackingStartedAt)) / 86400000 : null,
