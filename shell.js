@@ -68,32 +68,40 @@
     }
   }
 
+  // What the header lamp says, on every page (tested by maintenance-worker/pages.test.mjs).
+  // answered: null = not asked yet, false = no answer. up, down, maint count services that
+  // have a reading. Green needs an answer with at least one: silence is not "all good".
+  window.BF_LAMP = function (o) {
+    var narrow = window.innerWidth < 520;
+    if (o.full) return ['wait', 'maintenance'];
+    if (o.answered === null) return ['', 'warming up'];
+    if (!o.answered || !(o.up + o.down + o.maint)) return ['', 'no signal'];
+    if (o.down) return ['down', o.down + ' down'];
+    if (o.maint) return ['wait', narrow ? o.maint + ' in maint.' : 'all good · ' + o.maint + ' in maintenance'];
+    return ['on', narrow ? 'all good' : 'all lights green'];
+  };
+
   // Header lamp on the inner pages (the homepage's own script runs its lamp).
   var led = document.getElementById('lampLed'), txt = document.getElementById('lampText');
   if (!led || !txt || !led.closest('a.lamp')) return;
-  function get(u) {
-    var c = new AbortController(); var t = setTimeout(function () { c.abort(); }, 8000);
+  function get(u, ms) {
+    var c = new AbortController(); var t = setTimeout(function () { c.abort(); }, ms);
     return fetch(u, { cache: 'no-store', signal: c.signal }).then(function (x) {
       clearTimeout(t); if (!x.ok) throw new Error(x.status); return x.json();
     });
   }
   function lamp() {
     Promise.all([
-      get('https://api.bytefort.xyz/metrics').catch(function () { return null; }),
-      get('/api/bf/maintenance/status').catch(function () { return null; })
+      get('https://api.bytefort.xyz/metrics', 20000).catch(function () { return null; }),
+      get('/api/bf/maintenance/status', 8000).catch(function () { return null; })
     ]).then(function (res) {
-      var met = res[0], m = res[1], down = 0, maint = 0, kind, text;
-      var narrow = window.innerWidth < 520;
+      var met = res[0], m = res[1], up = 0, down = 0, maint = 0;
       (met && met.services || []).forEach(function (s) {
-        if (s.status === 'offline') down++; else if (s.status === 'maintenance') maint++;
+        if (s.status === 'offline') down++; else if (s.status === 'maintenance') maint++; else if (s.status === 'online') up++;
       });
-      if (m && m.enabled && (m.targetServices !== 'partial' || m.scheduled)) { kind = 'wait'; text = 'maintenance'; }
-      else if (!met) { kind = ''; text = 'no signal'; }
-      else if (down) { kind = 'down'; text = down + ' down'; }
-      else if (maint) { kind = 'wait'; text = narrow ? maint + ' in maint.' : 'all good · ' + maint + ' in maintenance'; }
-      else { kind = 'on'; text = narrow ? 'all good' : 'all lights green'; }
-      led.className = 'led' + (kind ? ' ' + kind : '');
-      if (txt.textContent !== text) txt.textContent = text;
+      var say = window.BF_LAMP({ full: !!(m && m.enabled && (m.targetServices !== 'partial' || m.scheduled)), answered: !!met, up: up, down: down, maint: maint });
+      led.className = 'led' + (say[0] ? ' ' + say[0] : '');
+      if (txt.textContent !== say[1]) txt.textContent = say[1];
     });
   }
   lamp();

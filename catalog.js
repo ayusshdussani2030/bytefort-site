@@ -37,7 +37,7 @@
     { key: 'sectest', name: 'Security testing', cat: 'ops', access: 'lan', probe: 'Security testing', link: false, host: 'sectest VM', desc: 'Scanners and an AI agent (on the DGX model) that test the homelab\'s own security. Every command is checked against a scope that allows only the owner\'s own systems.' },
 
     { key: 'speedtest', name: 'Speed Test', cat: 'network', access: 'signin', probe: 'Speed Test', desc: 'Measure your connection to the homelab.' },
-    { key: 'pihole', name: 'Pi-hole', cat: 'network', access: 'lan', probe: 'Pi-hole', desc: 'Network-wide ad blocking, in a high-availability pair.' },
+    { key: 'pihole', name: 'Pi-hole', cat: 'network', access: 'lan', probe: 'Pi-hole', desc: 'Network-wide ad blocking. If it stops, the router answers by itself, without the blocking.' },
     { key: 'unifi', name: 'UniFi', cat: 'network', access: 'lan', probe: 'UniFi', desc: 'Wi-Fi access points.' },
     { key: 'dns', name: 'Internal DNS', cat: 'network', access: 'lan', probe: 'Internal DNS', link: false, host: 'dns1 · dns2 .lab.internal', desc: 'A pair of Unbound resolvers: every server finds every other by name.' },
     { key: 'ntp', name: 'Time (NTP)', cat: 'network', access: 'lan', probe: 'NTP', link: false, host: 'ntp1 · ntp2 .lab.internal', desc: 'Two chrony time servers that every server, switch and iDRAC keeps its clock by.' },

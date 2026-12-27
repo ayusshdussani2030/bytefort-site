@@ -34,6 +34,9 @@ const ASSETS = {
 const env = (state) => ({ BYTEFORT_MAINT: kv(state), ASSETS, ADMIN_PASSWORD: 'pw' });
 
 // Every call to the origin (the homelab) goes through globalThis.fetch.
+// The worker remembers what it read from KV for a few seconds; a new binding object starts empty.
+const fresh = (e) => ({ ...e, BYTEFORT_MAINT: { ...e.BYTEFORT_MAINT } });
+
 async function withOrigin(handler, fn) {
   const real = globalThis.fetch;
   const calls = [];
@@ -182,7 +185,7 @@ test('deployments feed: one KV key holds both views, old keys still read', async
   // Old layout (two keys) still works until the homelab writes `deploy`.
   await e.BYTEFORT_MAINT.put('deploy:public', JSON.stringify({ active: false, v: 'old-public' }));
   await e.BYTEFORT_MAINT.put('deploy:detail', JSON.stringify({ active: false, v: 'old-detail' }));
-  let r = await worker.fetch(new Request('https://bytefort.xyz/api/bf/deploys'), e);
+  let r = await worker.fetch(new Request('https://bytefort.xyz/api/bf/deploys'), fresh(e));
   assert.equal((await r.json()).snapshot.v, 'old-public');
   // New layout wins; the detail view still needs the admin password.
   await e.BYTEFORT_MAINT.put('deploy', JSON.stringify({ public: { v: 'pub' }, detail: { v: 'det' } }));
@@ -196,7 +199,7 @@ test('deployments feed: one KV key holds both views, old keys still read', async
 
 test('work list: owner items need the admin password, on every public answer', async () => {
   const e = env(null);
-  const get = async (path, headers) => worker.fetch(new Request('https://bytefort.xyz' + path, { headers }), e);
+  const get = async (path, headers) => worker.fetch(new Request('https://bytefort.xyz' + path, { headers }), fresh(e));
   assert.equal((await (await get('/api/bf/deploys')).json()).work, null);
   await e.BYTEFORT_MAINT.put('work:live', JSON.stringify({ updated: '2026-12-24T14:30:00Z', signin: { up: true, text: 'ok', note: '' },
     items: [{ state: 'running', title: 'Public thing' }, { state: 'running', title: 'Private thing', owner: true }] }));

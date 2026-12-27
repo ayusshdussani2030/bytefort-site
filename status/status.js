@@ -10,7 +10,7 @@
   var IST = 330 * 60000, DAY = 86400000;
   var C = window.BF_CATALOG;
   var ALIAS = { qbittorrent: 'qbit', 'code-server': 'code', navidrome: 'music' };
-  var state = { history: null, maint: null, notes: [], zoom: 'days', failed: false };
+  var state = { history: null, maint: null, notes: [], zoom: 'days', failed: false, okAt: 0, skew: 0 };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -48,6 +48,21 @@
   function nameOfProbe(p) { var s = byProbe(p); return s ? s.name : p; }
   function nameOfKey(k) { var s = byKey(k); return s ? s.name : k; }
 
+  // ── Age of the record ────────────────────────────────────────
+  // stale:start (tested by maintenance-worker/pages.test.mjs)
+  // The status worker checks every 5 minutes and writes the record down at least once an hour
+  // (checkedAt). An older record, or no answer for ten minutes (okAt = the last one), says
+  // nothing about now. Returns null while the record is good, else {at: last sign of life}.
+  function staleRecord(h, failed, okAt, now, skew) {
+    if (!h) return null;
+    if (failed && now - okAt > 600000) return { at: okAt };
+    var at = Date.parse(h.checkedAt);
+    if (h.stale || (at && now + skew - at > (h.staleAfterMs || 5400000))) return { at: at || null };
+    return null;
+  }
+  // stale:end
+  function stale() { return staleRecord(state.history, state.failed, state.okAt, Date.now(), state.skew); }
+
   // ── Current state ────────────────────────────────────────────
   function maintKeys() {
     var m = state.maint, out = {};
@@ -60,6 +75,7 @@
     var mk = maintKeys();
     if (mk[s.key]) return 'maintenance';
     if (!s.probe) return 'lan';
+    if (stale()) return 'unknown';
     var h = state.history, v = null;
     (h && h.services || []).forEach(function (x) { if (x.name === s.probe) v = x.status; });
     return v || 'unknown';
@@ -137,11 +153,13 @@
       if (v !== 'unknown') known++;
     });
     var m = state.maint, full = m && m.enabled && m.targetServices !== 'partial';
-    var title = $('bannerTitle'), led = $('bigLed'), txt;
+    var title = $('bannerTitle'), led = $('bigLed'), txt, old = stale();
     title.textContent = '';
     if (!state.history && state.failed) { title.textContent = 'No signal from the probes.'; led.className = 'big-led'; txt = 'status service unreachable'; }
     else if (full) { title.append('The rack is on the ', el('span', 'hl', 'workbench.')); led.className = 'big-led wait'; txt = 'maintenance'; }
-    else if (down.length) {
+    else if (old) {
+      title.append('No fresh ', el('span', 'hl', 'reading.')); led.className = 'big-led'; txt = 'unknown';
+    } else if (down.length) {
       title.append(down.length === 1 ? down[0] + ' is ' : down.length + ' services are ', el('span', 'hl', 'down.'));
       led.className = 'big-led down'; txt = (known - down.length - maint.length) + '/' + known + ' up';
     } else if (maint.length) {
@@ -155,8 +173,11 @@
     setText($('plateUptime'), up + dn > 0 ? 'uptime ' + pctText(up / (up + dn) * 100) + '%' : 'uptime —');
     var h = state.history;
     setText($('plateSince'), h && h.firstDay ? 'since ' + fmtDay(h.firstDay) : '');
-    setText($('plateChecked'), h ? 'read ' + fmtTime(Date.parse(h.generatedAt)) + ' IST' : '');
-    $('apiDown').hidden = !state.failed;
+    setText($('plateChecked'), !h ? '' : old ? 'last check ' + (old.at ? fmtWhen(old.at) + ' IST' : 'unknown') :
+      h.checkedAt ? 'confirmed ' + dur(Date.now() + state.skew - Date.parse(h.checkedAt)) + ' ago' : 'read ' + fmtTime(Date.parse(h.generatedAt)) + ' IST');
+    $('apiDown').hidden = !state.failed && !old;
+    setText($('apiDown'), old && !state.failed ? 'The regular check has not reported for ' + (old.at ? dur(Date.now() + state.skew - old.at) : 'a while') + ', so how the services are doing now is unknown.' :
+      "Can't reach the status service right now. Retrying.");
   }
 
   function renderMaint() {
@@ -351,7 +372,7 @@
   // ── Load ─────────────────────────────────────────────────────
   function load() {
     return Promise.all([
-      getJSON(HISTORY_URL).then(function (d) { state.history = d; state.failed = false; }).catch(function () { state.failed = true; }),
+      getJSON(HISTORY_URL).then(function (d) { state.history = d; state.failed = false; state.okAt = Date.now(); state.skew = Date.parse(d.generatedAt) - Date.now() || 0; }).catch(function () { state.failed = true; }),
       getJSON(MAINT_URL).then(function (d) { state.maint = d; }).catch(function () {}),
       getJSON(NOTES_URL).then(function (d) { state.notes = Array.isArray(d.notes) ? d.notes : []; }).catch(function () {})
     ]).then(function () {

@@ -38,8 +38,8 @@ jobs:
         run: node --version && node ci/check.mjs
       - name: Worker tests
         run: |
-          # The live site branch tests its own worker; worker/ there is a stale copy of
-          # the status worker, whose real code and tests live on branch api.
+          # maintenance (the live site) has its worker in maintenance-worker/, api (the
+          # status worker) in worker/.
           if [ -d maintenance-worker ]; then dir=maintenance-worker; else dir=.; fi
           tests=$(find "$dir" -name '*.test.mjs' -not -path '*/node_modules/*' | sort)
           [ -n "$tests" ] || { echo "no tests"; exit 0; }

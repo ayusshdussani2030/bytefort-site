@@ -200,9 +200,9 @@ td.n{font-family:var(--mono);white-space:nowrap}
 (function () {
   'use strict';
   var SECRET_KEY = 'bf_admin_ok';           // same key as /admin, so one login covers both
-  var POLL_MS = 5000;
+  var POLL_MS = 20000;                      // the feeds change at most about once a minute
   var STALE_ACTIVE_MS = 15 * 60 * 1000;     // the feed rewrites at least every 10 min while active (KV write budget)
-  var snap = null, isDetail = false, clockSkew = 0, lastOk = 0;
+  var snap = null, isDetail = false, clockSkew = 0, lastOk = 0, failing = false;
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -423,6 +423,8 @@ td.n{font-family:var(--mono);white-space:nowrap}
     if (at < nowMs - DAY / 2) at += DAY;
     return at < nowMs - 3600000 ? null : Math.max(at, nowMs);   // an hour late: not counted on any more
   }
+  // No data is not "all done": nothing came, or nothing new for ten minutes.
+  function noData(snap, work, failing, silentMs) { return !(snap || work) || (failing && silentMs > 10 * 60000); }
   // overall:end
 
   function leftText(ms) {
@@ -440,6 +442,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
   // One colour per job for as long as the page is open, so a job that ends repaints no other.
   var slots = {}, drawn = '';
   function colour(x, names) {
+    if (x.none) return 'var(--off-led)';
     if (x.idle) return 'var(--go-led)';
     if (x.count) return 'var(--c-done)';
     if (x.other) return 'var(--c-other)';
@@ -513,19 +516,21 @@ td.n{font-family:var(--mono);white-space:nowrap}
   function renderAll() {
     var items = (work && work.items) || [], runs = (snap && snap.runs) || [];
     var o = overall(items, runs, now()), idle = o.state === 'idle', left = '';
-    if (idle) {
+    var none = noData(snap, work, failing, Date.now() - lastOk);
+    if (none) { idle = false; o = { state: 'none', pct: null, parts: [] }; }
+    else if (idle) {
       var ends = items.map(function (i) { return t(i.ended); }).concat(runs.map(function (r) { return t(r.updatedAt); })).filter(Boolean);
       left = ends.length ? 'last job finished ' + clock(Math.max.apply(null, ends)) : '';
     } else if (o.pct !== null) left = (100 - o.pct) + '% of the work left';
-    if (Date.now() - lastOk > 60000) left = 'no connection, last update ' + clock(lastOk + clockSkew);
-    set('allPct', idle ? '100%' : o.pct === null ? '…' : o.pct + '%');
+    if (failing && Date.now() - lastOk > 60000) left = 'no connection, last update ' + clock(lastOk + clockSkew);
+    set('allPct', none ? '–' : idle ? '100%' : o.pct === null ? '…' : o.pct + '%');
     var long = !idle && o.end && o.long;
-    set('allEta', idle ? 'All done' : long ? 'Nearly all done around ' + dayOf(o.long.rest) + clock(o.long.rest) : o.end ? 'Done around ' + dayOf(o.end) + clock(o.end) : o.pct === null ? 'Working, no end time yet' : 'Taking longer than planned');
+    set('allEta', none ? 'No data right now' : idle ? 'All done' : long ? 'Nearly all done around ' + dayOf(o.long.rest) + clock(o.long.rest) : o.end ? 'Done around ' + dayOf(o.end) + clock(o.end) : o.pct === null ? 'Working, no end time yet' : 'Taking longer than planned');
     set('allLeft', left);
-    drawParts(idle ? [{ share: 100, exact: 100, len: 1, done: 1, idle: true }] : o.parts);
+    drawParts(idle || none ? [{ share: 100, exact: 100, len: 1, done: none ? 0 : 1, idle: true, none: none }] : o.parts);
     $('allLong').hidden = !long;
     set('allLong', long ? 'Only \u201c' + o.long.name + '\u201d goes on until around ' + dayOf(o.end) + clock(o.end) + '.' : '');
-    $('allBar').setAttribute('aria-label', 'All work together' + (idle ? ', all done' : o.pct === null ? '' : ', ' + o.pct + '% done'));
+    $('allBar').setAttribute('aria-label', 'All work together' + (none ? ', no data' : idle ? ', all done' : o.pct === null ? '' : ', ' + o.pct + '% done'));
     var bad = items.filter(function (i) { return i.state === 'failed'; }).length;
     set('moreNote', bad ? ' · ' + bad + ' failed' : '');
   }
@@ -640,7 +645,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
     if (!past.length) hist.appendChild(el('div', 'empty', 'No recent deploys.'));
     past.forEach(function (r) { var c = renderRun(r, false); c.className = 'log-row'; hist.appendChild(c); });
 
-    $('footer').textContent = 'Status from ' + ago(snap.generatedAt) + (isDetail ? ' · detailed view' : ' · public view: titles, step names and links are hidden') + ' · refreshes every 5 s';
+    $('footer').textContent = 'Status from ' + ago(snap.generatedAt) + (isDetail ? ' · detailed view' : ' · public view: titles, step names and links are hidden') + ' · refreshes every 20 s';
   }
 
   function secret() { try { return localStorage.getItem(SECRET_KEY) || ''; } catch (e) { return ''; } }
@@ -651,12 +656,15 @@ td.n{font-family:var(--mono);white-space:nowrap}
     var opts = { cache: 'no-store', headers: s ? { 'X-BF-Secret': s } : {} };
     fetch(url, opts).then(function (res) {
       if (res.status === 401 && s) { try { localStorage.removeItem(SECRET_KEY); } catch (e) {} setMode(); return load(); }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json().then(function (d) {
+        failing = false;
         if (d.serverTime) clockSkew = new Date(d.serverTime).getTime() - Date.now();
         snap = d.snapshot; work = d.work || null; isDetail = !!d.detail; lastOk = Date.now(); setMode(); tick();
       });
     }).catch(function () {
-      if (!lastOk) $('allEta').textContent = 'Could not reach bytefort.xyz, trying again';
+      failing = true;
+      if (!lastOk) $('allEta').textContent = 'No data right now, trying again';
     });
   }
 
@@ -675,7 +683,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (x) {
         if (x.ok && x.d.token) { try { localStorage.setItem(SECRET_KEY, x.d.token); } catch (e) {} $('pw').value = ''; setMode(); load(); }
-        else { $('modeText').textContent = x.d.error === 'rate-limited' ? 'Too many tries, wait a minute' : 'Wrong password'; }
+        else { $('modeText').textContent = x.d.error === 'rate-limited' ? 'Too many wrong passwords, wait five minutes' : 'Wrong password'; }
       });
   });
   $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('pwBtn').click(); });
@@ -684,7 +692,8 @@ td.n{font-family:var(--mono);white-space:nowrap}
 
   setMode();
   load();
-  setInterval(load, POLL_MS);
+  setInterval(function () { if (!document.hidden) load(); }, POLL_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
   setInterval(tick, 1000);
 })();
 </script>

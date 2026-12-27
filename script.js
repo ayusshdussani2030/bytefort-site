@@ -11,15 +11,15 @@
 
   var PLATFORM = [
     ['Proxmox VE cluster', 'Two hypervisors plus a quorum vote on TrueNAS. Guests live-migrate between hosts.'],
-    ['Kubernetes (k3s)', 'Three-node HA cluster for the self-healer, CI runners, HA Pi-hole and scheduled jobs.'],
-    ['Self-healing agent', 'Reads every alert, fixes what it can, opens and verifies repair PRs, and reverts fixes that do not hold.'],
+    ['Kubernetes (k3s)', 'Three-node HA cluster that runs the GitHub jobs: checks, plans and deploys. Services get a VM of their own.'],
+    ['Self-healing agent', 'Reads every alert, repairs what it can with tested playbooks and checks that it worked. For the rest, an AI looks for the cause and tells the owner.'],
     ['HashiCorp Vault', 'Every secret and every SSH login is a short-lived Vault certificate.'],
     ['Envoy + CrowdSec', 'Two front doors on separate hosts sharing one floating address: if one hangs, the other takes over in seconds. Behind Cloudflare; bad actors are banned at the edge.'],
     ['OPNsense, dual WAN', 'Firewall and router. A dead ISP fails over by itself, DNS included.'],
     ['Internal DNS, time and package cache', 'Servers find each other by name, keep one clock, and pull updates and images from a LAN cache.'],
     ['TrueNAS', 'ZFS storage for VM disks, backups (restic, nightly) and the central Postgres.'],
     ['Infrastructure as code', 'Terraform and GitHub Actions: every change is a pull request, checked, then deployed.'],
-    ['Off-site watchdog', 'A tiny AWS function notices if home goes dark and starts the failover.']
+    ['Off-site watchdog', 'A tiny AWS function notices if home goes dark and tells the owner.']
   ];
 
   var BADGE = { public: ['b-public', 'open'], signin: ['b-signin', 'sso'], lan: ['b-lan', 'home'] };
@@ -59,6 +59,7 @@
   var state = {
     metrics: {},          // probe name -> 'online' | 'offline' | 'maintenance'
     metricsOk: null,      // null = not yet, true/false = last fetch
+    metricsAt: 0,         // when the last good answer came
     uptime: {},           // probe name -> pct
     latency: {},          // probe name -> ms of the last check
     maint: null,          // last /maintenance/status
@@ -345,7 +346,7 @@
       else if (s.probe) {
         if (v === 'online') { kind = 'on'; word = 'online'; }
         else if (v === 'offline') { kind = 'down'; word = 'down'; }
-        else if (s.access === 'lan' && state.metricsOk) { kind = ''; word = 'no reading'; }
+        else if (state.metricsOk === false || (s.access === 'lan' && state.metricsOk)) { kind = ''; word = 'no reading'; }
         else { kind = ''; word = 'checking'; }
       } else { kind = 'home'; word = s.idle || 'home only'; }
       if (s.probe) {
@@ -370,16 +371,11 @@
     // Only services the status API reports count; a probe not reported yet is not "down".
     setText($('statOnline'), known ? online + '/' + known : '—');
 
-    var m = state.maint, text, kind2;
-    var fullMaint = m && m.enabled && m.targetServices !== 'partial';
-    var narrow = window.innerWidth < 520;
-    if (fullMaint || (m && m.enabled && m.scheduled)) { text = 'maintenance'; kind2 = 'wait'; }
-    else if (state.metricsOk === null && !Object.keys(state.metrics).length) { text = 'warming up'; kind2 = ''; }
-    else if (offline > 0) { text = offline + ' down'; kind2 = 'down'; }
-    else if (inMaint > 0) { text = narrow ? inMaint + ' in maint.' : 'all good · ' + inMaint + ' in maintenance'; kind2 = 'wait'; }
-    else { text = narrow ? 'all good' : 'all lights green'; kind2 = 'on'; }
-    setClass($('lampLed'), 'led' + (kind2 ? ' ' + kind2 : ''));
-    setText($('lampText'), text);
+    var m = state.maint;
+    var say = window.BF_LAMP({ full: !!(m && m.enabled && (m.targetServices !== 'partial' || m.scheduled)),
+      answered: state.metricsOk, up: online, down: offline, maint: inMaint });
+    setClass($('lampLed'), 'led' + (say[0] ? ' ' + say[0] : ''));
+    setText($('lampText'), say[1]);
 
     paintHero();
     paintMaintNotice(maint);
@@ -534,7 +530,8 @@
   }
 
   function loadMetrics() {
-    return getJSON(METRICS_URL, 12000).then(function (d) {
+    // The status service checks everything before it answers: 15 s when nothing at home does.
+    return getJSON(METRICS_URL, 20000).then(function (d) {
       var next = {}, lat = {}, sum = 0, n = 0;
       (d.services || []).forEach(function (s) {
         // 'unknown' (the inside feed is stale) is no reading, not down.
@@ -550,10 +547,13 @@
       state.latency = lat;
       if (n) recordRtt(Math.round(sum / n));
       state.metricsOk = true;
+      state.metricsAt = Date.now();
       $('apiNotice').hidden = true;
       setText($('checkedAt'), 'lights checked ' + istTime(new Date(d.timestamp || Date.now())) + ' IST');
     }).catch(function () {
       state.metricsOk = false;
+      // The last known lights stay for ten minutes; after that they say nothing about now.
+      if (Date.now() - state.metricsAt > 600000) { state.metrics = {}; state.latency = {}; }
       $('apiNotice').hidden = false;
     }).then(paint);
   }

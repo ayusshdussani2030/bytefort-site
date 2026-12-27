@@ -8,6 +8,11 @@ test('admin maintenance never expires here', () => {
   const s = { enabled: true, activatedBy: 'admin', targetServices: 'all', estimatedRestore: '2026-12-13T10:00:00Z' };
   assert.equal(eff(s, now), s);
 });
+test('admin maintenance: the homelab\'s ended entries drop, its running ones stay', () => {
+  const s = { enabled: true, activatedBy: 'admin', targetServices: 'partial', affectedServices: ['frigate'],
+    svcMaint: { n8n: '2026-12-13T17:00:00Z', sonarr: '2026-12-13T18:30:00Z' } };
+  assert.deepEqual(eff(s, now), { ...s, svcMaint: { sonarr: '2026-12-13T18:30:00Z' } });
+});
 test('a dead homelab cannot leave the weekly window on', () => {
   const s = { enabled: true, activatedBy: 'homelab-maint', targetServices: 'partial', affectedServices: [], estimatedRestore: '2026-12-13T17:40:00Z' };
   assert.equal(eff(s, now).enabled, false);

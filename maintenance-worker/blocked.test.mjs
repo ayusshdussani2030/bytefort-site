@@ -67,3 +67,17 @@ test('the page: 403 when redirected there, 200 when opened by hand, no other fil
   const html = await readFile(new URL('../blocked/index.html', import.meta.url), 'utf8');
   for (const [, u] of html.matchAll(/<(?:script|link|img)[^>]*?(?:src|href)="([^"]+)"/g)) assert.match(u, /^(data:|https:\/\/fonts\.)/, u);
 });
+
+test('an address in a blocked network is told so, and cannot appeal', async () => {
+  const w = await load(), nets = { bans: { '203.0.112.0/23': { kind: 'manual', until: later }, '2001:db8:7::/48': { kind: 'scan', until: later }, '198.51.100.0/24': { kind: 'scan', until: '2020-01-01T00:00:00Z' } } };
+  const { env, puts } = setup(nets);
+  const view = async (ip) => (await w.fetch(get('/api/bf/ban', ip), env)).json();
+  for (const ip of ['203.0.113.200', '2001:db8:7::5']) {
+    const v = await view(ip);
+    assert.equal(v.banned, true, ip);
+    assert.deepEqual(v.appeal, { state: 'kept', why: 'network' });
+    assert.equal((await w.fetch(appeal(ip), env)).status, 409);
+  }
+  for (const ip of ['203.0.114.1', '2001:db8:8::5', '198.51.100.4', '']) assert.equal((await view(ip)).banned, false, ip);
+  assert.equal(puts.length, 0);
+});
