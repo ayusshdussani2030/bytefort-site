@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   var WINDOWS = [
-    { start: '2026-12-24T20:45:00+05:30', end: '2026-12-25T09:00:00+05:30', what: 'Some services may be slow or away for a few minutes. Most likely from about 2:30 AM, one at a time, sign-in included.' }
+    { start: '2026-12-24T20:45:00+05:30', end: '2026-12-25T09:00:00+05:30', what: 'Some services may be slow or away for a few minutes. Most likely from about 2:30 AM, one at a time, sign-in included.' },
+    { start: '2026-12-27T22:50:00+05:30', end: '2026-12-27T23:50:00+05:30', what: 'Test of the backup internet line. The sites may be away once or twice for a minute or two.' }
   ];
   // Windows that have not ended, soonest first, each with `now` = running by the clock.
   function current(list, now) {
