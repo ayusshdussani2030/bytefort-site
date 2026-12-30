@@ -9,7 +9,7 @@ const worker = (await import('data:text/javascript;base64,' + Buffer.from(read('
 const page = read('../deployments-frontier/index.html');
 
 const step = (text, done) => ({ text, ...(done ? { done, proof: 'proof of ' + text } : {}) });
-const STORED = { title: 'Hidden title', budget: { day: '2026-12-30', used: 3 }, published: '2026-12-30T13:00:00Z',
+const STORED = { title: 'Hidden title', budget: { day: '2026-12-30', used: 3 }, published: '2026-12-30T13:00:00Z', map: { inside: 'Hidden place' },
   groups: [{ title: 'Hidden group', about: 'a', modules: [{ key: 'm', title: 'Hidden module', about: 'b', by: 't', now: '', seen: '2026-12-30T13:00:00Z', steps: [step('Hidden step', '2026-12-30T12:00:00Z'), step('open')] }] }] };
 const setup = (stored = STORED) => {
   const kv = { reads: [], broken: false, async get(k) { kv.reads.push(k); if (kv.broken) throw new Error('KV'); return k === 'project:frontier' ? structuredClone(stored) : null; }, async put() {} };
@@ -32,7 +32,7 @@ test('without the password: refused before anything is read, and no other answer
 test('with it: the modules, never cached, without the writer\'s own bookkeeping', async () => {
   const { env } = setup(), res = await get('/api/bf/frontier', 'right', env), body = await res.json();
   assert.equal(res.headers.get('Cache-Control'), 'no-store');
-  assert.deepEqual(body.project, { title: STORED.title, groups: STORED.groups });
+  assert.deepEqual(body.project, { title: STORED.title, groups: STORED.groups, map: STORED.map });
   assert.ok(Date.parse(body.serverTime));
 });
 
