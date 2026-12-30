@@ -51,6 +51,8 @@
 .all-parts b{font-weight:700;line-height:1.25}
 .all-parts strong{font-weight:800;font-size:1.15rem;font-variant-numeric:tabular-nums}
 .all-parts span{grid-column:2/-1;font:.8rem var(--mono);color:var(--muted)}
+.page a.own{display:flex;justify-content:space-between;gap:12px;margin-top:18px;padding:15px 18px;font-weight:700;color:var(--ink);text-decoration:none}
+.page a.own[hidden]{display:none}
 .more{margin-top:22px}
 .more>summary{display:inline-block;list-style:none;font:600 .92rem/1 var(--mono);color:var(--ink);padding:15px 0;margin:0}
 .more>summary::-webkit-details-marker{display:none}
@@ -153,6 +155,8 @@ td.n{font-family:var(--mono);white-space:nowrap}
     <p class="all-cap" id="allCap" hidden>Share of all the work · solid is done, light is left</p>
     <ul class="all-parts" id="allParts"></ul>
   </section>
+
+  <a class="card own" id="own" href="/deployments-frontier" hidden>The project, module by module <span aria-hidden="true">&rarr;</span></a>
 
   <details class="more">
   <summary>Details<span id="moreNote"></span></summary>
@@ -672,6 +676,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
     var on = !!secret();
     $('modeText').textContent = on ? 'Detailed view' : 'Public view';
     $('pw').hidden = on;
+    $('own').hidden = !isDetail;    // shown once the password was right
     $('pwBtn').textContent = on ? 'Back to public view' : 'Show everything';
   }
 

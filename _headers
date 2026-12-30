@@ -21,3 +21,7 @@
 /deployments/*
   X-Robots-Tag: noindex
   Cache-Control: no-store
+
+/deployments-frontier*
+  X-Robots-Tag: noindex
+  Cache-Control: no-store

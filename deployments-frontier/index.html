@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Owner only · bytefort</title>
+<meta name="description" content="A private page." />
+<meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#191712" media="(prefers-color-scheme: dark)" />
+<meta name="color-scheme" content="light dark" />
+<script>/* theme before first paint: saved choice (bf_theme), else the system setting */try{var t=localStorage.getItem('bf_theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/styles.css" />
+<!-- For the owner only. Everything on it, its name included, comes from /api/bf/frontier, which
+     asks for the admin password. This file is public: write nothing about the project here. -->
+<style>
+.page{padding-top:40px;padding-bottom:10px}
+.page [hidden]{display:none}
+.card{background:var(--paper-hi);border:var(--edge);border-radius:12px;box-shadow:var(--pop);padding:16px 18px}
+.only-read{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meta{font:500 .8rem/1.45 var(--mono);color:var(--muted)}
+.lock{max-width:460px;margin:6vh auto;padding:26px 24px}
+.lock h1{font-weight:800;font-size:1.7rem;letter-spacing:-.03em;margin:0 0 6px}
+.lock form{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.lock input{flex:1 1 180px;min-width:0;font:500 1rem var(--mono);color:var(--ink);background:var(--paper);border:var(--edge);border-radius:8px;padding:11px 12px}
+.lock button{font:700 1rem var(--display);color:var(--k);background:var(--orange);border:var(--edge);border-radius:999px;padding:11px 22px;box-shadow:2px 2px 0 var(--shade);cursor:pointer}
+.lock button:active{transform:translate(2px,2px);box-shadow:none}
+.lock .bad{color:var(--stop);font-weight:600;min-height:1.4em;margin:12px 0 0}
+.sum{padding:clamp(18px,4vw,34px)}
+.sum h1{font-weight:800;font-size:clamp(1.5rem,5vw,2.2rem);letter-spacing:-.03em;line-height:1;margin:0 0 14px}
+.sum-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
+.sum-pct{font-weight:800;font-size:clamp(4rem,15vw,7rem);line-height:.85;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.sum-txt b{display:block;font-weight:800;font-size:clamp(1.15rem,4vw,1.6rem);letter-spacing:-.02em;line-height:1.2}
+.track{height:12px;background:var(--paper-lo);border:1.5px solid var(--line);border-radius:6px;overflow:hidden}
+.track>i{display:block;height:100%;background:var(--orange)}
+.sum .track{height:34px;border-width:2px;border-radius:10px;margin-top:20px}
+.stale{background:var(--t-wait);font-weight:600;margin-top:16px}
+.page h2{font-weight:800;font-size:1.5rem;letter-spacing:-.03em;margin:36px 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:nowrap}
+.page h2 span{font:600 .95rem var(--mono);color:var(--muted);letter-spacing:0;white-space:nowrap}
+.about{color:var(--muted);line-height:1.4;margin:0 0 14px;max-width:62ch}
+.last{list-style:none;margin:0;padding:4px 18px}
+.last li{padding:11px 0;border-bottom:1px solid var(--rule)}.last li:last-child{border-bottom:0}
+.last b{display:block;line-height:1.3}
+.mods{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));align-items:start}
+.mod{padding:0;overflow:hidden}
+.mod>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:58px minmax(0,1fr) 16px;gap:4px 14px;align-items:center;padding:14px 16px}
+.mod>summary::-webkit-details-marker{display:none}
+.mod>summary:focus-visible{outline:3px solid var(--ink);outline-offset:-5px;border-radius:12px}
+.tile{box-sizing:border-box;width:58px;height:46px;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:9px;background:var(--paper-lo);font-weight:800;font-size:1.12rem;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.mod.busy .tile{background:var(--orange-soft)}
+.mod.full .tile{background:var(--go-led);color:#0b2414}
+.mod.full .track>i{background:var(--go-led)}
+svg.tick{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.tile svg.tick{width:28px;height:28px}
+.name b{display:block;font-weight:800;font-size:1.08rem;line-height:1.2;letter-spacing:-.01em}
+.name .track{height:8px;border-radius:4px;margin-top:8px}
+.chev{width:9px;height:9px;border-right:2.5px solid var(--muted);border-bottom:2.5px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px)}
+.mod[open] .chev{transform:rotate(225deg) translate(-2px,-2px)}
+.now{grid-column:1/-1;margin:6px 0 0;padding-left:12px;border-left:4px solid var(--orange);line-height:1.35;font-size:.94rem}
+.now span{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--link);display:block}
+.in{border-top:var(--edge);padding:14px 16px 16px;background:var(--paper)}
+.in p{margin:0 0 6px;line-height:1.4}
+.steps{list-style:none;margin:10px 0 12px;padding:0}
+.steps li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:0 12px;padding:10px 0;border-bottom:1px solid var(--rule);line-height:1.35}
+.steps li:last-child{border-bottom:0}
+.box{box-sizing:border-box;width:24px;height:24px;border:2px solid var(--muted);border-radius:7px;display:grid;place-items:center;font-size:15px}
+.did .box{background:var(--go-led);border-color:var(--line);color:#0b2414}
+.again .box{border-color:var(--stop)}
+.did b,.todo b,.again b{font-weight:600}
+.steps .meta{grid-column:2}
+.again .meta{color:var(--stop)}
+.out{background:none;border:0;padding:12px 0;font:600 .84rem var(--mono);color:var(--link);text-decoration:underline;cursor:pointer}
+.end{margin:30px 0 10px;display:flex;flex-wrap:wrap;gap:0 24px;align-items:center;justify-content:space-between}
+.back{display:inline-block;font:600 .84rem var(--mono);color:var(--link);padding:12px 0}
+</style>
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="bytefort" />
+<link rel="manifest" href="/app.webmanifest" />
+<link rel="stylesheet" href="/app.css" />
+<script src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <div class="shell bar-in">
+    <a class="logo" href="/" aria-label="bytefort home">
+      <span class="logo-box" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="logo-word">bytefort</span>
+    </a>
+    <nav class="links" aria-label="Primary">
+      <a href="/#rack">Services</a>
+      <a href="/#guts">Platform</a>
+      <a href="/#iron">Hardware</a>
+      <a href="/status">Status</a>
+      <a href="/deployments">Deployments</a>
+    </nav>
+    <button class="mode" type="button" id="themeToggle" aria-label="Switch light or dark mode" title="Switch light or dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
+    <a class="lamp" href="/status" aria-label="Live status"><span class="led" id="lampLed"></span><span id="lampText">warming up</span></a>
+  </div>
+</header>
+
+<main id="main" class="shell page">
+  <section class="card lock" id="lock" hidden>
+    <h1>Owner only</h1>
+    <p class="meta">This page opens with the admin password. This device then remembers it.</p>
+    <form id="form">
+      <input type="password" id="pw" placeholder="admin password" autocomplete="current-password" aria-label="Admin password" />
+      <button type="submit">Open</button>
+    </form>
+    <p class="bad" id="bad" role="status"></p>
+  </section>
+
+  <div id="view" hidden>
+    <section class="card sum" aria-labelledby="title">
+      <h1 id="title"></h1>
+      <div class="sum-row"><b class="sum-pct" id="pct"></b><div class="sum-txt"><b id="steps"></b><span class="meta" id="full"></span></div></div>
+      <div class="track" aria-hidden="true"><i id="bar"></i></div>
+    </section>
+    <p class="card stale" id="stale" role="status" hidden></p>
+    <section id="last" aria-label="Finished last" hidden><h2>Finished last</h2><ol class="card last" id="lastList"></ol></section>
+    <div id="groups"></div>
+    <div class="end"><span class="meta" id="foot"></span><button type="button" class="out" id="out">Lock this page</button></div>
+  </div>
+  <a class="back" href="/deployments">&larr; Deployments</a>
+</main>
+
+<footer class="foot">
+  <div class="shell foot-in">
+    <span class="foot-word">bytefort<span>.xyz</span></span>
+    <nav aria-label="Footer"><a href="/">Services</a><a href="/status">Status</a><a href="/status/feed.atom">Atom feed</a></nav>
+    <span class="foot-meta">the workshop</span>
+  </div>
+</footer>
+<script src="/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SECRET_KEY = 'bf_admin_ok';   // same key as /admin and /deployments, so one login covers all
+  var POLL_MS = 60000;              // the feed changes at most once a minute
+  var data = null, drawn = '', lastOk = 0, skew = 0, open = {};
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function tick() {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('class', 'tick'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', 'M4.5 12.5l5 5L19.5 7'); s.appendChild(p);
+    return s;
+  }
+  function secret() { try { return localStorage.getItem(SECRET_KEY) || ''; } catch (e) { return ''; } }
+  function forget() { try { localStorage.removeItem(SECRET_KEY); } catch (e) {} }
+
+  // progress:start (tested by maintenance-worker/frontier.test.mjs)
+  // Finished steps out of all, rounded down: 100 only when every step is finished.
+  function count(steps) {
+    var done = steps.filter(function (s) { return !!s.done; }).length;
+    return { done: done, all: steps.length, pct: steps.length ? Math.floor(done * 100 / steps.length) : 0 };
+  }
+  function sums(groups) {
+    var mods = [].concat.apply([], groups.map(function (g) { return g.modules; }));
+    var all = count([].concat.apply([], mods.map(function (m) { return m.steps; })));
+    all.mods = mods.length;
+    all.full = mods.filter(function (m) { return count(m.steps).pct === 100; }).length;
+    return all;
+  }
+  // The newest finished steps. Those with only a day are left out: their order is unknown.
+  function newest(groups, n) {
+    var out = [];
+    groups.forEach(function (g) { g.modules.forEach(function (m) { m.steps.forEach(function (s) {
+      if (s.done && s.done.length > 10) out.push({ at: Date.parse(s.done), text: s.text, module: m.title });
+    }); }); });
+    return out.sort(function (a, b) { return b.at - a.at; }).slice(0, n);
+  }
+  // India time on a 12-hour clock: "7:05 PM" today, "30 Dec, 7:05 PM" before, "30 Dec" for a day alone.
+  function when(value, nowMs) {
+    var IST = 'Asia/Kolkata', dayOnly = typeof value === 'string' && value.length === 10;
+    var d = new Date(dayOnly ? value + 'T12:00:00+05:30' : value);
+    var day = function (x) { return x.toLocaleDateString('en-GB', { timeZone: IST, day: 'numeric', month: 'short' }); };
+    if (dayOnly) return day(d);
+    var clock = d.toLocaleTimeString('en-US', { timeZone: IST, hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s/g, ' ');
+    return day(d) === day(new Date(nowMs)) ? clock : day(d) + ', ' + clock;
+  }
+  // progress:end
+
+  function now() { return Date.now() + skew; }
+
+  function drawModule(m) {
+    var c = count(m.steps), full = c.pct === 100;
+    var d = el('details', 'card mod' + (full ? ' full' : m.now ? ' busy' : '')), s = el('summary');
+    var tile = el('span', 'tile'), name = el('span', 'name'), track = el('span', 'track'), fill = el('i');
+    if (full) { tile.appendChild(tick()); tile.setAttribute('aria-label', '100%, finished'); tile.setAttribute('role', 'img'); }
+    else tile.textContent = c.pct + '%';
+    name.appendChild(el('b', null, m.title));
+    name.appendChild(el('span', 'meta', full ? 'all ' + c.all + ' steps finished' : c.done + ' of ' + c.all + ' steps' + (!c.done && !m.now ? ', not started' : '')));
+    track.style.display = 'block'; fill.style.width = c.pct + '%'; track.appendChild(fill); name.appendChild(track);
+    s.appendChild(tile); s.appendChild(name); s.appendChild(el('span', 'chev'));
+    if (m.now && !full) { var n = el('span', 'now'); n.appendChild(el('span', null, 'Now')); n.appendChild(document.createTextNode(m.now)); s.appendChild(n); }
+    d.appendChild(s);
+
+    var box = el('div', 'in'), ul = el('ul', 'steps');
+    if (m.about) box.appendChild(el('p', null, m.about));
+    m.steps.forEach(function (x) {
+      var li = el('li', x.done ? 'did' : x.again ? 'again' : 'todo'), b = el('span', 'box'), t = el('b', null, x.text);
+      if (x.done) b.appendChild(tick());
+      t.insertBefore(el('span', 'only-read', x.done ? 'Finished: ' : 'Open: '), t.firstChild);
+      li.appendChild(b); li.appendChild(t);
+      if (x.done) li.appendChild(el('span', 'meta', x.proof + ' · ' + when(x.done, now())));
+      if (x.again) li.appendChild(el('span', 'meta', 'Open again: ' + x.again));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    box.appendChild(el('p', 'meta', (m.by ? 'Thread: ' + m.by + ' · ' : '') + 'last report ' + when(m.seen, now())));
+    d.appendChild(box);
+    d.open = !!open[m.key];
+    d.addEventListener('toggle', function () { open[m.key] = d.open; });
+    return d;
+  }
+
+  function draw() {
+    if (!data) return;
+    var groups = data.groups || [], key = JSON.stringify(data);
+    if (key === drawn) return;      // nothing new: leave what the reader has open alone
+    drawn = key;
+    var all = sums(groups);
+    document.title = data.title + ' ' + all.pct + '% · bytefort';
+    $('title').textContent = data.title;
+    $('pct').textContent = all.pct + '%';
+    $('steps').textContent = all.done + ' of ' + all.all + ' steps finished';
+    $('full').textContent = all.full + ' of ' + all.mods + ' modules complete';
+    $('bar').style.width = all.pct + '%';
+    var last = $('lastList'), xs = newest(groups, 3);
+    last.textContent = '';
+    xs.forEach(function (x) {
+      var li = el('li'); li.appendChild(el('b', null, x.text)); li.appendChild(el('span', 'meta', x.module + ' · ' + when(x.at, now()))); last.appendChild(li);
+    });
+    $('last').hidden = !xs.length;
+    var box = $('groups'); box.textContent = '';
+    groups.forEach(function (g) {
+      var sec = el('section'), h = el('h2', null, g.title), mods = el('div', 'mods');
+      h.appendChild(el('span', null, sums([g]).pct + '%'));
+      sec.appendChild(h); sec.appendChild(el('p', 'about', g.about));
+      g.modules.forEach(function (m) { mods.appendChild(drawModule(m)); });
+      sec.appendChild(mods); box.appendChild(sec);
+    });
+  }
+
+  function note(text) { $('stale').hidden = !text; if ($('stale').textContent !== text) $('stale').textContent = text; }
+  function show(locked) { $('lock').hidden = !locked; $('view').hidden = locked || !data; }
+
+  function load() {
+    var s = secret();
+    if (!s) { data = null; drawn = ''; $('groups').textContent = ''; $('lastList').textContent = ''; document.title = 'Owner only · bytefort'; show(true); return; }
+    fetch('/api/bf/frontier', { cache: 'no-store', headers: { 'X-BF-Secret': s } }).then(function (res) {
+      if (res.status === 401) { forget(); load(); return; }
+      if (res.status === 429) throw new Error('Too many wrong passwords from here. Try again in five minutes.');
+      if (!res.ok) throw new Error('');
+      return res.json().then(function (d) {
+        if (!secret()) return;      // locked meanwhile
+        if (d.serverTime) skew = Date.parse(d.serverTime) - Date.now();
+        lastOk = now();
+        if (!d.project) throw new Error('Nothing has been reported yet.');
+        data = d.project;
+        note(''); show(false); draw();
+        $('foot').textContent = 'Checked ' + when(lastOk, lastOk) + ' India time. A step counts only with its proof.';
+      });
+    }).catch(function (e) {
+      var text = e.message && !/fetch|load|network/i.test(e.message) ? e.message : 'No connection right now, trying again.';
+      if (data) note(text + ' This is from ' + when(lastOk, now()) + '.');
+      else { show(true); $('bad').textContent = text; }
+    });
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = $('pw').value;
+    if (!pw) { $('pw').focus(); return; }
+    $('bad').textContent = '';
+    fetch('/api/bf/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.token) { $('bad').textContent = d.error === 'rate-limited' ? 'Too many wrong passwords. Try again in five minutes.' : 'Wrong password.'; return; }
+        try { localStorage.setItem(SECRET_KEY, d.token); } catch (x) { $('bad').textContent = 'This browser stores nothing (private window?), so the page can\u2019t stay open.'; return; }
+        $('pw').value = ''; load();
+      }).catch(function () { $('bad').textContent = 'No connection right now. Try again.'; });
+  });
+  $('out').addEventListener('click', function () { forget(); load(); window.scrollTo(0, 0); });
+
+  load();
+  setInterval(function () { if (!document.hidden && secret()) load(); }, POLL_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && secret()) load(); });
+})();
+</script>
+</body>
+</html>

@@ -26,7 +26,7 @@ const ASSETS = {
   async fetch(req) {
     const p = new URL(req.url).pathname;
     const pages = { '/': 'home', '/index.html': 'home', '/admin/index.html': 'admin', '/maintenance/index.html': 'maint page',
-      '/status/index.html': 'status', '/deployments/index.html': 'deploys', '/offline/': 'this service is offline', '/404/': 'not here',
+      '/status/index.html': 'status', '/deployments/index.html': 'deploys', '/deployments-frontier/index.html': 'project', '/offline/': 'this service is offline', '/404/': 'not here',
       '/styles.css': 'css', '/catalog.js': 'cat' };
     return p in pages ? new Response(pages[p], { status: 200, headers: { 'Content-Type': 'text/html' } }) : new Response('nf', { status: 404 });
   },
@@ -121,7 +121,7 @@ test('full maintenance redirects mapped services and shows the splash on the roo
   await withOrigin(async () => new Response('ok'), async () => {
     const root = await worker.fetch(new Request('https://bytefort.xyz/'), env(state));
     assert.equal(await root.text(), 'maint page');
-    for (const p of ['/admin', '/status', '/deployments', '/styles.css']) {
+    for (const p of ['/admin', '/status', '/deployments', '/deployments-frontier', '/styles.css']) {
       const r = await worker.fetch(new Request('https://bytefort.xyz' + p), env(state));
       assert.notEqual(await r.text(), 'maint page', p + ' must work during full maintenance');
     }

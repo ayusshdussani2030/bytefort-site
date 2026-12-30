@@ -74,7 +74,7 @@
 
     var rack = path === '/' && document.getElementById('rack');
     function mark() {
-      var at = rack && rack.getBoundingClientRect().top < window.innerHeight * 0.45 ? '/#rack' : path;
+      var at = rack && rack.getBoundingClientRect().top < window.innerHeight * 0.45 ? '/#rack' : path.replace(/^\/deployments-.+/, '/deployments');
       links.forEach(function (a) {
         if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       });
