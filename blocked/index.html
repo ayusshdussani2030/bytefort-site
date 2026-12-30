@@ -77,6 +77,12 @@ legend{font-weight:800;font-size:1.25rem;letter-spacing:-.02em;padding:0;margin-
 .smile{d:path("M176 73h16")}[data-view="lifted"] .smile,[data-view="ended"] .smile,[data-view="clear"] .smile{d:path("M175 71q9 8 18 0")}
 @media(max-width:480px){.pick{grid-template-columns:1fr}.plate li{grid-template-columns:86px 1fr}.card{padding:20px 18px}h1{font-size:1.95rem}.row .btn{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){.arm{transition:none}}
+/* the board: dark in both themes, like the rest of bytefort.xyz */
+:root{--rim:#17150f}:root[data-theme="dark"]{--rim:#6b6455}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rim:#6b6455}}
+main.card,:root[data-theme] main.card{--hi:#221f17;--ink:#f6f1e6;--soft:#ddd6c6;--muted:#b0a896;--frame:#3a352b;--rule:#4a4538;--dot:rgba(246,241,230,.12);--go:#22c55e;--wait:#f5b800;--stop:#ff8a97;
+color:var(--ink);background:radial-gradient(rgba(246,241,230,.07) 1px,transparent 1.4px) 0 0/22px 22px,#14120d;border-color:var(--rim);border-radius:18px}
+main.card h1 span{background:none;color:#ff5b14;padding:0}
 </style></head><body>
 <div class="top"><b>bytefort</b><span>front door</span><button class="mode" type="button" id="themeToggle" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="i-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button></div>
 <main class="card" id="card" data-view="loading">

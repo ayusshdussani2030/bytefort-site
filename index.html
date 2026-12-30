@@ -30,6 +30,9 @@
   <script src="/shell.js" defer></script>
   <script src="/planned.js" defer></script>
   <script src="/catalog.js" defer></script>
+  <script src="/icons.js" defer></script>
+  <script src="/board.js" defer></script>
+  <script src="/home.js" defer></script>
   <script src="/script.js" defer></script>
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -65,7 +68,6 @@
 <section class="intro" id="top">
   <div class="shell intro-grid">
     <div>
-      <p class="kicker">a homelab in a rack · at home · on all the time</p>
       <h1>Everything I run,<br><span class="hl">blinking live.</span></h1>
       <p class="blurb">Media, home automation, security, monitoring and automation, on three Dell servers in a rack at home. Every light below is checked from the internet right now, and the home-only ones from inside the house.</p>
     </div>
@@ -97,36 +99,60 @@
 
 <section class="sect" id="rack" aria-labelledby="rackTitle">
   <div class="shell">
-    <div class="sect-head">
-      <h2 id="rackTitle" data-u="U01 · services">The rack</h2>
-      <div class="key" aria-label="Legend">
-        <span><b class="badge b-public">open</b> anyone</span>
-        <span><b class="badge b-signin">sso</b> sign in first</span>
-        <span><b class="badge b-lan">home</b> LAN or NetBird only</span>
+    <div class="bd" data-reveal>
+      <div class="bd-top">
+        <div>
+          <h2 id="rackTitle">Every service, live</h2>
+          <p class="bd-big"><b id="mapUp">–</b><span id="mapSay">reading the lights</span></p>
+        </div>
+        <p class="bd-meta bd-side">Tap a service to open it. Tap one of the three doors to see what it lets in.</p>
       </div>
+      <div class="bd-map" id="serviceMap"></div>
     </div>
-    <div class="tabs" role="group" aria-label="Show shelf" id="filters"></div>
-    <div id="shelves"></div>
+    <details class="bd-more" id="listMore">
+      <summary>Every service as a list, with what it does</summary>
+      <div>
+        <div class="key" aria-label="Legend">
+          <span><b class="badge b-public">open</b> anyone</span>
+          <span><b class="badge b-signin">sso</b> sign in first</span>
+          <span><b class="badge b-lan">home</b> at home or over the VPN only</span>
+        </div>
+        <div class="tabs" role="group" aria-label="Show shelf" id="filters"></div>
+        <div id="shelves"></div>
+      </div>
+    </details>
   </div>
 </section>
 
-<section class="sect sect-dark" id="guts" aria-labelledby="gutsTitle">
+<section class="sect" id="guts" aria-labelledby="gutsTitle">
   <div class="shell">
-    <div class="sect-head" data-reveal><h2 id="gutsTitle" data-u="U02 · platform">The guts</h2><p class="note">What the services stand on. None of it faces the internet.</p></div>
-    <ol class="guts" id="platformGrid" data-reveal></ol>
+    <div class="bd" data-reveal>
+      <div class="bd-top">
+        <div>
+          <h2 id="gutsTitle">Pull a plug</h2>
+          <p class="bd-lead" id="plugSay" role="status" aria-live="polite"></p>
+        </div>
+        <button class="bd-btn" type="button" id="plugReset" hidden>Plug everything back in</button>
+      </div>
+      <div class="bd-map bd-plug" id="plugMap"></div>
+      <h3 class="bd-h3">How a change goes live</h3>
+      <ol class="bd-road" id="changeRoad"></ol>
+    </div>
+    <details class="bd-more">
+      <summary>What each part is, in words</summary>
+      <div><ol class="guts" id="platformGrid"></ol></div>
+    </details>
   </div>
 </section>
 
 <section class="sect" id="iron" aria-labelledby="ironTitle">
   <div class="shell">
-    <div class="sect-head" data-reveal><h2 id="ironTitle" data-u="U03 · hardware">The iron</h2><p class="note">Real numbers, read off the machines.</p></div>
-    <div class="iron" data-reveal>
-      <div class="spec"><span class="spec-n">2×</span><span class="spec-t">Dell PowerEdge R720</span><span class="spec-d">Proxmox VE cluster. Guests hop between them live.</span></div>
-      <div class="spec"><span class="spec-n">64</span><span class="spec-t">threads · 4× Xeon E5-2650</span><span class="spec-d">32 cores across both hosts.</span></div>
-      <div class="spec"><span class="spec-n">384<small>GB</small></span><span class="spec-t">DDR3 ECC</span><span class="spec-d">Error-correcting server memory.</span></div>
-      <div class="spec"><span class="spec-n">ZFS</span><span class="spec-t">TrueNAS + PERC RAID</span><span class="spec-d">A third R720 holds the disks and the cluster's tie-break vote.</span></div>
-      <div class="spec"><span class="spec-n">10G</span><span class="spec-t">core · two ISPs</span><span class="spec-d">Standby 1G path. A dead ISP fails over on its own.</span></div>
-      <div class="spec"><span class="spec-n">~430<small>W</small></span><span class="spec-t">at the wall</span><span class="spec-d">Both hypervisors, from their iDRACs, 24/7.</span></div>
+    <div class="bd" data-reveal>
+      <div class="bd-top">
+        <h2 id="ironTitle">The machines</h2>
+        <p class="bd-meta bd-side">Three Dell R720 servers in one rack. Real numbers, read off the machines.</p>
+      </div>
+      <div class="bd-iron" id="ironMap"></div>
     </div>
   </div>
 </section>
