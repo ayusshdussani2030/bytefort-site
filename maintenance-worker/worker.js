@@ -528,6 +528,18 @@ async function handleRequest(req, env) {
       );
     }
 
+    // ── The owner's project page ────────────────────────
+    // Every module of it with its steps, written by the homelab. Nothing of it, not even
+    // its name, leaves the worker without the admin password.
+    if (url.pathname === '/api/bf/frontier') {
+      const authErr = await checkPassword(req, env, getSecret(req));
+      if (authErr) return authErr;
+      let stored;
+      try { stored = await readKv(kv, 'project:frontier', FEED_MS); } catch (e) { return tryLater(); }
+      const project = stored && Array.isArray(stored.groups) ? { title: stored.title, groups: stored.groups } : null;
+      return json({ project, serverTime: new Date().toISOString() }, 200, { 'Cache-Control': 'no-store' });
+    }
+
     // ── Status page (bytefort.xyz/status) ──────────────
     // Incident notes the owner writes in /admin; automatic incidents and daily
     // history come from the status worker (api.bytefort.xyz/history).
@@ -566,6 +578,16 @@ async function handleRequest(req, env) {
           return modified;
         }
       } catch (e) {}
+    }
+
+    if (url.pathname === '/deployments-frontier' || url.pathname === '/deployments-frontier/') {
+      const res = await fetchAsset(env, req, '/deployments-frontier/index.html');
+      if (res.ok) {
+        const modified = new Response(res.body, res);
+        modified.headers.set('Cache-Control', 'no-store');
+        modified.headers.set('X-Robots-Tag', 'noindex');
+        return modified;
+      }
     }
 
     // ── Blocked visitors ────────────────────────────────

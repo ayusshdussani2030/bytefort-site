@@ -28,6 +28,7 @@ No build step for the site itself. The one exception is the 3D hero: `./build.sh
 | `rack3d.js` (built), `src/rack3d.js`, `build.sh`, `package.json` | The real-time 3D rack in the hero (three.js 0.187, bundled by esbuild; run `./build.sh` after editing `src/rack3d.js` and commit both). It models the actual cabinet: patch panel, Enterasys, Dell PC8024F, OPNsense, pve/pve2 (R720), TrueNAS (R720xd), PDU. Each public service is a drive caddy (`HOME` maps services to hosts); its LEDs come from `/metrics` via `feed3d()` in script.js. Loaded only with WebGL2 and without Save-Data; reduced motion renders still frames; the HTML rack stays as the fallback. `src/`, `build.sh`, `package*.json` are in `.assetsignore`. |
 | `status/index.html`, `status/status.js` | bytefort.xyz/status: banner, components grouped like the homepage, per-day (or per-month) uptime bars from `api.bytefort.xyz/history` with tooltips, incident log (auto incidents + admin notes), feeds. Planned maintenance never counts as downtime. A record whose last check is over 90 min old is shown as "unknown" with the time of that check. |
 | `deployments/index.html` | /deployments, uses the shared shell (see below). |
+| `deployments-frontier/index.html` | /deployments-frontier, an owner-only project page (see below). |
 | `admin/index.html` | /admin: maintenance controls + "Status notes" editor (incidents shown on /status). |
 | `offline/index.html` | "This service is offline" page (self-contained). The site worker serves it as a 503 on a routed service subdomain when Cloudflare cannot reach home (520-526/530 or a failed fetch); Envoy serves the same page (homelab-config `envoy/error-pages/503.html`, keep the two identical) when only that service's upstream is down. `/offline/?service=<name>` is a preview. |
 | `blocked/index.html` | "The door guard stopped you" page for banned addresses (self-contained). homelab-config `cf-ban-sync.py` redirects a banned browser to `/blocked/?from=<host>`; everything else a banned address asks for stays blocked by Cloudflare. The page, `GET /api/bf/ban` and `POST /api/bf/ban/appeal` are the only paths a banned address reaches, so the page must load nothing else from this site. |
@@ -74,7 +75,7 @@ A second, separate Cloudflare Worker (`maintenance-worker/`) sits in front of `b
 |------|------|
 | `maintenance-worker/worker.js` | Maintenance gate + admin API. Binds KV namespace `BYTEFORT_MAINT`, deployed as Worker `bytefort-site`. |
 | `maintenance-worker/wrangler.toml` | Worker config. Admin password is a secret (`wrangler secret put ADMIN_PASSWORD`), never hardcoded. |
-| `maintenance-worker/*.test.mjs` | Tests: the gate and its routes, admin and password guesses (`admin`), what the pages show without fresh data (`pages`), bans, maintenance, /deployments' bar, planned windows. |
+| `maintenance-worker/*.test.mjs` | Tests: the gate and its routes, admin and password guesses (`admin`), what the pages show without fresh data (`pages`), bans, maintenance, /deployments' bar, planned windows, the owner-only project page (`frontier`). |
 | `admin/index.html` | Password-gated admin panel, served at `/admin` by the worker (fetches `admin/index.html` internally). |
 | `maintenance/index.html` | Maintenance splash page, served whenever maintenance mode is enabled (fetches `maintenance/index.html` internally). |
 
@@ -104,6 +105,13 @@ Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes ans
 - Both routes also return `work`, the "Homelab work" list (running, next, done) from KV `work:board` (one item per job, homelab-config `scripts/work.py` and `cloudflare/work_board.py`) and `work:live` (a whole list, `cloudflare/work_live.py`). Items with `owner: true` are dropped in the worker unless the admin password is sent.
 - The key is written by the homelab, not here: homelab-config `cloudflare/deploy_status.py`, run by `.github/workflows/deploy-status.yml` on every start/end of a deploy or PR-CI run; it looks at GitHub once a minute while anything runs, and rewrites the key on a change (at most every 90 s) or after 10 min. The page asks every 20 s while it is visible, flags the feed stale if `active` and older than 15 min, and says so when it has no data.
 - A rebuild of the site only needs to keep the two routes, the KV key and the page (or render the same JSON).
+
+## Owner's project page (`/deployments-frontier`)
+
+An owner-only page: modules with their steps, a percentage each and a check at 100. **This repo is public and the project is private: never write here (code, comments, tests, commits, pull requests) what the project is or what its modules are called.** The page file is an empty shell; every word about the project comes from `GET /api/bf/frontier`, which answers 401 without `X-BF-Secret` (the login of /admin and /deployments). No public answer may mention it. /deployments links to it once the password was right.
+
+- KV `project:frontier` in `BYTEFORT_MAINT`, written by the homelab (homelab-config `cloudflare/frontier_board.py`, at most once a minute): `{title, groups: [{title, about, modules: [{key, title, about, by, now, seen, steps: [{text, done?, proof?, again?}]}]}]}`. `done` is a time or only a day; `again` says why a finished step was opened again.
+- A percentage is finished steps out of all, rounded down, so 100 means every step. Nothing is estimated (tests: `maintenance-worker/frontier.test.mjs`).
 
 ## Blocked visitors (`/blocked`)
 

@@ -35,6 +35,7 @@ test('wrong passwords are limited on every door, and a refused address cannot ge
     ['maintenance switch', (pw) => post('/maintenance/toggle', { enabled: false }, { ip: STRANGER, secret: pw })],
     ['status notes', (pw) => post('/incidents/save', { title: 'x' }, { ip: STRANGER, secret: pw })],
     ['deployments', (pw) => get('/api/bf/deploys/detail', pw, STRANGER)],
+    ['project page', (pw) => get('/api/bf/frontier', pw, STRANGER)],
   ]) {
     const w = await load(), { env, kv } = setup();
     const answers = [];
