@@ -80,6 +80,12 @@ h1 span { background: var(--orange); color: #17150f; padding: 0 .12em; border-ra
 .mode svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.mode .i-moon{fill:currentColor;stroke:none}.mode .i-sun{display:none}
 :root[data-theme="dark"] .mode .i-moon{display:none}:root[data-theme="dark"] .mode .i-sun{display:inline}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mode .i-moon{display:none}:root:not([data-theme="light"]) .mode .i-sun{display:inline}}
+/* the board: dark in both themes, like the rest of bytefort.xyz */
+:root{--rim:#17150f}:root[data-theme="dark"]{--rim:#6b6455}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rim:#6b6455}}
+main.card,:root[data-theme] main.card{--hi:#221f17;--ink:#f6f1e6;--soft:#ddd6c6;--muted:#b0a896;--frame:#3a352b;--rule:#4a4538;--dot:rgba(246,241,230,.12);--go:#22c55e;--wait:#f5b800;--stop:#ff8a97;
+color:var(--ink);background:radial-gradient(rgba(246,241,230,.07) 1px,transparent 1.4px) 0 0/22px 22px,#14120d;border-color:var(--rim);border-radius:18px}
+main.card h1 span{background:none;color:#ff5b14;padding:0}
 </style>
 </head>
 <body>

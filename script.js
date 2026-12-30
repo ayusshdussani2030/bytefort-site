@@ -70,6 +70,7 @@
   // ── Build the rack once ────────────────────────────────────
   function renderRack() {
     setText($('statServices'), String(SERVICES.length));
+    window.BF_HOME.start(SERVICES, CATS);
 
     var tabs = $('filters');
     [{ id: 'all', label: 'Whole rack', n: SERVICES.length }].concat(CATS.map(function (c) {
@@ -183,11 +184,11 @@
         services: SERVICES,
         reduced: reduced,
         onPick: function (key) {
-          var u = units[key];
-          if (!u) return;
-          u.root.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
-          u.root.classList.add('ping');
-          setTimeout(function () { u.root.classList.remove('ping'); }, 1600);
+          var tile = window.BF_HOME.tile(key);
+          if (!tile) return;
+          tile.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+          tile.classList.add('ping');
+          setTimeout(function () { tile.classList.remove('ping'); }, 1600);
         },
         onLost: function () { hero3d = null; off3d(fig, 'the graphics driver dropped the 3D view. Reload to try again.'); }
       };
@@ -336,7 +337,7 @@
   // ── Paint everything from state ────────────────────────────
   function paint() {
     var maint = maintenanceMap();
-    var known = 0, online = 0, offline = 0, inMaint = 0;
+    var known = 0, online = 0, offline = 0, inMaint = 0, seen = {};
 
     SERVICES.forEach(function (s) {
       var u = units[s.key];
@@ -366,7 +367,10 @@
       var subText = typeof pct === 'number' ? pctText(pct) + '% up' : '';
       if (s.access === 'lan' && s.probe) subText = !v && state.metricsOk ? 'inside check stale' : subText ? subText + ' · from inside' : 'checked from inside';
       setText(u.sub, subText);
+      seen[s.key] = { kind: kind, word: word, ms: v === 'online' ? state.latency[s.probe] : null, up: subText,
+        note: kind === 'wait' ? untilShort(maint[s.key]) : '' };
     });
+    window.BF_HOME.paint(seen);
 
     // Only services the status API reports count; a probe not reported yet is not "down".
     setText($('statOnline'), known ? online + '/' + known : '—');

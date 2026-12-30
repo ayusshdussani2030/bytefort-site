@@ -57,7 +57,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
 .field{display:grid;gap:6px;margin-top:12px}
 .field label,.flabel{font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
 .hint{font:.74rem var(--mono);color:var(--muted)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 .svc-list,.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:220px;overflow:auto;padding:2px}
 .svc-check{display:inline-flex}
 .svc-check input,.chip input{width:auto;accent-color:var(--orange);margin:0 6px 0 0}
@@ -75,6 +75,39 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;z-index:99;font:600 .86rem var(--mono);padding:10px 16px;border:var(--edge);border-radius:10px;box-shadow:var(--pop);transition:opacity .25s,transform .35s var(--ease-out);pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.ok{background:var(--t-go);color:var(--ink)}.toast.err{background:var(--t-stop);color:var(--ink)}
+/* Dark boards, like the other pages. The panel's colours are set here, its fields follow. */
+.panel{color-scheme:dark;--paper:#221f17;--paper-hi:#14120d;--ink:#f6f1e6;--ink-soft:#ddd6c6;--muted:#b0a896;--line:#5a5446;--rule:#3a362b;--edge:2px solid var(--line);--stop:#ff8a97;--wait:#f5b800;--orange-soft:#4a2413;
+color:var(--ink);border-color:var(--rim);border-radius:16px;padding:clamp(18px,2.6vw,30px);background:radial-gradient(rgba(246,241,230,.07) 1px,transparent 1.4px) 0 0/22px 22px,#14120d}
+:root{--rim:#17150f}:root[data-theme="dark"]{--rim:#6b6455}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--rim:#6b6455}}
+.panel::before,.panel::after{display:none}
+.panel .btn.ghost{background:#221f17;box-shadow:none}
+.panel h1 .hl{background:none;color:var(--orange);padding:0}
+.doors{margin:4px 0 0;font-weight:800;font-size:clamp(2.3rem,4.6vw,3.6rem);line-height:.95;letter-spacing:-.045em;color:#22c55e}
+.doors .shut,.gate:has(#maintToggle:checked) .doors .free,.gate:has(#maintToggle:checked) .net .free,.net .shut{display:none}
+.gate:has(#maintToggle:checked) .doors{color:var(--wait)}
+.gate:has(#maintToggle:checked):has(option[value="all"]:checked) .doors .all,.gate:has(#maintToggle:checked):has(option[value="partial"]:checked) .doors .some,.gate:has(#maintToggle:checked) .net .shut{display:inline}
+.net{display:block;width:100%;margin:22px 0 24px;overflow:visible}
+.net text{font:600 17px var(--display);fill:var(--ink);text-anchor:middle}
+.net rect{fill:#14120d;stroke:#22c55e;stroke-width:3}
+.net .i{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.net .w{fill:none;stroke:#22c55e;stroke-width:7;stroke-linecap:round}
+.net .go{stroke:#fff;stroke-width:5;stroke-dasharray:.1 18;animation:net-go 1s linear infinite}
+.net .cut{stroke:#5a5446;stroke-width:5;stroke-dasharray:1 11}
+.gate:has(#maintToggle:checked) .net .door{stroke:var(--wait)}
+.gate:has(#maintToggle:checked) .net .far{stroke:#5a5446}
+@keyframes net-go{to{stroke-dashoffset:-18.1}}
+@media (prefers-reduced-motion:reduce){.net .go{animation:none}}
+.lcds{background:none;padding:0}.lcds>div{background:#0b0a07;border-color:#3a362b;border-radius:10px;padding:10px 12px}.lcds .k{color:var(--muted)}
+.svc-list,.chips{max-height:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(148px,46%),1fr));gap:8px}
+.svc-check,.chip{position:relative;gap:8px;min-width:0;min-height:44px;border:2px solid var(--line);border-radius:11px;padding:8px 10px;background:var(--paper)}
+.svc-check label{flex:1;min-width:0}.svc-check label::after{content:'';position:absolute;top:0;right:0;bottom:0;left:0}
+.svc-check input,.chip input{appearance:none;-webkit-appearance:none;flex:none;width:12px;height:12px;min-width:0;margin:0;padding:0;border:0;border-radius:50%;background:#3a362b;box-shadow:inset 0 0 0 1px #575141}
+.svc-check:has(input:checked),.chip:has(input:checked){border-color:var(--wait);background:#33290d}
+.svc-check input:checked,.chip input:checked{background:var(--wait);box-shadow:0 0 9px rgba(245,184,0,.8)}
+.svc-check .bd-ico,.chip .bd-ico{width:18px;height:18px}
+.svc-check:has(input:focus-visible),.chip:has(input:focus-visible){outline:3px solid var(--orange);outline-offset:2px}
+@media (max-width:420px){.links a{padding:4px 9px}}
 @media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}.row2{grid-template-columns:1fr}}
 </style>
 <meta name="mobile-web-app-capable" content="yes" />
@@ -106,7 +139,6 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   <!-- Login -->
   <div class="login-screen" id="loginScreen">
     <div class="panel login-box">
-      <p class="kicker">the back of the rack</p>
       <h1>Owner <span class="hl">only.</span></h1>
       <p>Password to flip maintenance and post status notes.</p>
       <form id="loginForm">
@@ -120,15 +152,23 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   <!-- Dashboard -->
   <div class="dash" id="dash">
     <div class="dash-head">
-      <div><p class="kicker">the back of the rack</p><h1>Control <span class="hl">panel</span></h1></div>
+      <div><h1>Control <span class="hl">panel</span></h1></div>
       <button type="button" class="btn ghost" id="logoutBtn">Lock</button>
     </div>
     <div class="cols">
       <div class="stack">
-        <section class="panel">
+        <section class="panel gate">
           <h2>Maintenance switch
             <label class="switch"><input type="checkbox" id="maintToggle" aria-label="Maintenance mode" /><span class="track"></span></label>
           </h2>
+          <p class="doors" aria-hidden="true"><span class="free">Doors open</span><span class="shut some">Some doors closed</span><span class="shut all">All doors closed</span></p>
+          <svg class="net" viewBox="0 0 480 112" aria-hidden="true">
+            <path class="w" d="M124 42H178"/><path class="w go" d="M124 42H178"/>
+            <g class="free"><path class="w" d="M302 42H356"/><path class="w go" d="M302 42H356"/></g><path class="w cut shut" d="M304 42H356"/>
+            <rect x="4" y="4" width="116" height="76" rx="14"/><path class="i" d="M50 34a8 8 0 1 0 16 0a8 8 0 1 0-16 0M42 62q0-13 16-13t16 13M72 27a8 8 0 0 1 0 14M80 50q8 3 8 12"/><text x="62" y="105">Visitors</text>
+            <rect class="door" x="182" y="4" width="116" height="76" rx="14"/><path class="i free" d="M232 20h30v44h-30M206 42h34M230 32l10 10l-10 10"/><path class="i shut" d="M222 38h36v26h-36zM230 38v-8a10 10 0 0 1 20 0v8M240 49v5"/><text x="240" y="105">Front door</text>
+            <rect class="far" x="360" y="4" width="116" height="76" rx="14"/><path class="i" d="M390 24h56v14h-56zM390 46h56v14h-56zM400 31h.01M400 53h.01"/><text x="418" y="105">Services</text>
+          </svg>
           <div class="lcds">
             <div><span class="k">status</span><span class="v" id="statusVal">—</span></div>
             <div><span class="k">time left</span><span class="v" id="timeRemaining">—</span></div>
@@ -207,6 +247,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/shell.js"></script>
 <script src="/catalog.js"></script>
+<script src="/icons.js"></script>
+<script src="/board.js"></script>
 <script>
 (function () {
   const API = '/api/bf';
@@ -221,6 +263,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
   const catalog = (window.BF_CATALOG && window.BF_CATALOG.SERVICES) || [];
 
   const $ = (sel) => document.querySelector(sel);
+  // The service's own drawing, right after its light.
+  const addIcon = (light, key) => { if (light && window.BF_BOARD) light.after(window.BF_BOARD.icon(key)); };
 
   // ── Toast ─────────────────────────────────────────
   function toast(msg, ok = true) {
@@ -385,6 +429,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
       </div>`;
     });
     $('#svcList').innerHTML = html;
+    services.forEach((svc) => addIcon(document.getElementById('svc-' + svc.key), svc.key));
   }
 
   function updateCountdown(ms) {
@@ -502,6 +547,7 @@ input:focus,textarea:focus,select:focus{outline:3px solid var(--orange);outline-
       const cb = document.createElement('input');
       cb.type = 'checkbox'; cb.value = s.key;
       lab.append(cb, document.createTextNode(s.name));
+      addIcon(cb, s.key);
       box.appendChild(lab);
     });
   })();
