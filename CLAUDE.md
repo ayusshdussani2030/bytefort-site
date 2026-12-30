@@ -110,7 +110,7 @@ Self-contained: `deployments/index.html` (inline CSS/JS) + two worker routes ans
 
 An owner-only page: modules with their steps, a percentage each and a check at 100. **This repo is public and the project is private: never write here (code, comments, tests, commits, pull requests) what the project is or what its modules are called.** The page file is an empty shell; every word about the project comes from `GET /api/bf/frontier`, which answers 401 without `X-BF-Secret` (the login of /admin and /deployments). No public answer may mention it. /deployments links to it once the password was right.
 
-- KV `project:frontier` in `BYTEFORT_MAINT`, written by the homelab (homelab-config `cloudflare/frontier_board.py`, at most once a minute): `{title, groups: [{title, about, modules: [{key, title, about, by, now, seen, steps: [{text, done?, proof?, again?}]}]}]}`. `done` is a time or only a day; `again` says why a finished step was opened again.
+- KV `project:frontier` in `BYTEFORT_MAINT`, written by the homelab (homelab-config `cloudflare/frontier_board.py`, at most once a minute): `{title, groups: [{title, about, modules: [{key, title, about, by, now, seen, steps: [{text, done?, proof?, again?}]}]}], map}`. `map` says where each module stands in the picture on top (`outside`, `doors`, `core`, `boxes`, `road`) and brings the picture's words; without it the page shows only the list. `done` is a time or only a day; `again` says why a finished step was opened again.
 - A percentage is finished steps out of all, rounded down, so 100 means every step. Nothing is estimated (tests: `maintenance-worker/frontier.test.mjs`).
 
 ## Blocked visitors (`/blocked`)

@@ -536,7 +536,7 @@ async function handleRequest(req, env) {
       if (authErr) return authErr;
       let stored;
       try { stored = await readKv(kv, 'project:frontier', FEED_MS); } catch (e) { return tryLater(); }
-      const project = stored && Array.isArray(stored.groups) ? { title: stored.title, groups: stored.groups } : null;
+      const project = stored && Array.isArray(stored.groups) ? { title: stored.title, groups: stored.groups, map: stored.map } : null;
       return json({ project, serverTime: new Date().toISOString() }, 200, { 'Cache-Control': 'no-store' });
     }
 
