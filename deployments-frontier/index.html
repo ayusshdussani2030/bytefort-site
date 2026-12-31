@@ -129,6 +129,10 @@
   .pair{padding:0 6%}
   .pipe{grid-template-columns:repeat(var(--segs),minmax(0,1fr));gap:0 3px}
   .boxes{grid-template-columns:repeat(var(--boxes),minmax(0,1fr))}
+  /* Narrow boxes: the title gets a line of its own, two lines high so that the lights line up. */
+  .boxes .mach .row{flex-wrap:wrap}
+  .boxes .mach .row b{flex:1 0 100%;order:3;min-height:2.24em}
+  .boxes .mach .p{margin-left:auto}
   .stops{grid-template-columns:repeat(var(--stops),minmax(0,1fr))}
   .stops li{padding:0 8px 0 0}
   .stops li:not(:last-child)::before,.stops li.full:not(:last-child)::before{left:62px;right:6px;top:26px;bottom:auto;border-left:0;border-top:4px dotted var(--b-line)}
