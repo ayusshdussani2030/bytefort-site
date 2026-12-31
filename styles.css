@@ -537,7 +537,7 @@ p { text-wrap: pretty; }
 /* ═══════════════════════════════════════════════════════════════════════
    Boards (2026-12-30): the homelab drawn as a picture instead of a list, on
    the homepage, /status, /deployments and /admin. Dark in both themes, so
-   that the lights glow. Every class starts with bd-: /deployments-frontier
+   that the lights glow. Every class starts with bd-: the owner's page
    has its own board with its own names. Lines and drawings: board.js.
    ═══════════════════════════════════════════════════════════════════════ */
 .bd {

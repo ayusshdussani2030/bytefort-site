@@ -67,7 +67,6 @@
 @media (max-width:820px){.line .bd-road li{align-items:flex-start}.line .bd-road li>div{padding-top:7px}}
 @media (prefers-reduced-motion:reduce){.all-bar>button>i::after,.tube>i::after{animation:none!important}}
 .page a.own{display:flex;justify-content:space-between;gap:12px;margin-top:18px;padding:15px 18px;font-weight:700;color:var(--ink);text-decoration:none}
-.page a.own[hidden]{display:none}
 .more{margin-top:22px}
 .more>summary{display:inline-block;list-style:none;font:600 .92rem/1 var(--mono);color:var(--ink);padding:15px 0;margin:0}
 .more>summary::-webkit-details-marker{display:none}
@@ -169,7 +168,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
     <ul class="all-parts" id="allParts"></ul>
   </section>
 
-  <a class="card own" id="own" href="/deployments-frontier" hidden>The project, module by module <span aria-hidden="true">&rarr;</span></a>
+  <div id="own"></div>
 
   <details class="more">
   <summary>Details<span id="moreNote"></span></summary>
@@ -223,6 +222,17 @@ td.n{font-family:var(--mono);white-space:nowrap}
   var SECRET_KEY = 'bf_admin_ok';           // same key as /admin, so one login covers both
   var POLL_MS = 20000;                      // the feeds change at most about once a minute
   var STALE_ACTIVE_MS = 15 * 60 * 1000;     // the feed rewrites at least every 10 min while active (KV write budget)
+  // Links to pages only the owner has. They come with the answer to the right password; this
+  // file is public and names none of them.
+  function drawOwn(pages) {
+    if ($('own').children.length === pages.length) return;   // every 20 s the same answer
+    $('own').textContent = '';
+    pages.forEach(function (p) {
+      if (p.path.charAt(0) !== '/') return;
+      var a = el('a', 'card own', p.title + ' '), arrow = el('span', null, '\u2192');
+      a.href = p.path; arrow.setAttribute('aria-hidden', 'true'); a.appendChild(arrow); $('own').appendChild(a);
+    });
+  }
   var snap = null, isDetail = false, clockSkew = 0, lastOk = 0, failing = false;
 
   function $(id) { return document.getElementById(id); }
@@ -723,7 +733,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
       return res.json().then(function (d) {
         failing = false;
         if (d.serverTime) clockSkew = new Date(d.serverTime).getTime() - Date.now();
-        snap = d.snapshot; work = d.work || null; isDetail = !!d.detail; lastOk = Date.now(); setMode(); tick();
+        snap = d.snapshot; work = d.work || null; isDetail = !!d.detail; drawOwn(isDetail && d.pages || []); lastOk = Date.now(); setMode(); tick();
       });
     }).catch(function () {
       failing = true;
@@ -735,7 +745,7 @@ td.n{font-family:var(--mono);white-space:nowrap}
     var on = !!secret();
     $('modeText').textContent = on ? 'Detailed view' : 'Public view';
     $('pw').hidden = on;
-    $('own').hidden = !isDetail;    // shown once the password was right
+    if (!on) drawOwn([]);
     $('pwBtn').textContent = on ? 'Back to public view' : 'Show everything';
   }
 

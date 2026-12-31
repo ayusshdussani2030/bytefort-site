@@ -93,6 +93,8 @@ function checkRateLimit(name) {
 // The free plan counts every read (100,000 a day for everything here), so what visitors ask
 // for is remembered for a few seconds. Whoever changes a value reads KV itself (ttlMs 0).
 // A read that fails throws: "could not read" must never look like "nothing stored".
+// Linked on /deployments once the password was right; no public file or answer names them.
+const OWNER_PAGES = [{ path: '/deployments-frontier', title: 'The project, module by module' }];
 const STATE_MS = 10000, SCHEDULE_MS = 300000, FEED_MS = 30000;
 const remembered = new WeakMap(); // KV binding -> Map(key -> { at, value })
 async function readKv(kv, key, ttlMs) {
@@ -522,7 +524,7 @@ async function handleRequest(req, env) {
         return tryLater(); // the page keeps what it has and says how old that is
       }
       return json(
-        { snapshot: snap, work, serverTime: new Date().toISOString(), detail },
+        { snapshot: snap, work, serverTime: new Date().toISOString(), detail, ...(detail ? { pages: OWNER_PAGES } : {}) },
         200,
         { 'Cache-Control': 'no-store' }
       );
