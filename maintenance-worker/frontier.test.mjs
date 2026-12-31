@@ -1,7 +1,7 @@
 // The owner's project page: nothing of it without the password, and honest percentages.
 // Run: node --test maintenance-worker/
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -72,4 +72,16 @@ test('times are Indian, on a 12-hour clock', () => {
   assert.equal(when('2026-12-30T18:35:00Z', now), '12:05 AM');
   assert.equal(when('2026-12-30T13:35:00Z', now), '30 Dec, 7:05 PM');
   assert.equal(when('2026-12-30', now), '30 Dec');
+});
+
+test('nothing a visitor can load names the page: only the answer to the password does', async () => {
+  const root = new URL('../', import.meta.url), hidden = new Set([...read('../.assetsignore').split('\n').map((l) => l.trim()).filter(Boolean), '_headers', 'deployments-frontier']);
+  const files = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.(html|css|js|json|txt|xml|svg|webmanifest)$/.test(f.name))
+    .map((f) => (f.parentPath + '/' + f.name).slice(root.pathname.length).replace(/^\//, '')).filter((f) => !hidden.has(f.split('/')[0]));
+  assert.ok(files.includes('deployments/index.html') && files.includes('robots.txt'));
+  for (const f of files) assert.doesNotMatch(read('../' + f), /frontier/i, f);
+  const { env } = setup();
+  assert.doesNotMatch(await (await get('/api/bf/deploys', '', env)).text(), /frontier|pages/i);
+  assert.doesNotMatch(await (await get('/api/bf/deploys/detail', 'wrong', env)).text(), /frontier|pages/i);
+  assert.equal((await (await get('/api/bf/deploys/detail', 'right', env)).json()).pages[0].path, '/deployments-frontier');
 });
